@@ -1,6 +1,6 @@
 export const ASSETS = {
   iitbLogo: '/assets/iitb-logo.png',
-  ctiksLogo: '/assets/ctiks-logo.png',
+  ctiksLogo: '/assets/ctiks-logo-v2.png',
   heroBackdrop: '/assets/hero-backdrop.png',
   paperTexture: '/assets/paper-texture.png',
   programmePhd: '/assets/programme-phd.png',
@@ -8,7 +8,7 @@ export const ASSETS = {
   programmeAreas: '/assets/programme-areas.png',
   eventsBackdrop: '/assets/upcoming-events-campus.png',
   aboutHeroBackdrop: '/assets/about-hero-backdrop.png',
-  aboutLogoEmblem: '/assets/about-logo-emblem.png',
+  aboutLogoEmblem: '/assets/about-logo-emblem-v2.png',
   iitbPill: '/assets/iitb-pill.svg',
   chevronDown: '/assets/chevron-down.svg',
   buttonGold: '/assets/button-gold.svg',

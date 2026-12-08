@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   },
   description:
     'The Centre for Traditional Indian Knowledge and Skills at IIT Bombay runs doctoral research, community outreach, and interdisciplinary study of classical Indian knowledge systems.',
-  icons: { icon: '/assets/ctiks-logo.png' },
+  icons: { icon: '/assets/ctiks-logo-v2.png' },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
