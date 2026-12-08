@@ -5,6 +5,10 @@ import PageMotion from '@/components/providers/PageMotion';
 import 'lenis/dist/lenis.css';
 import './globals.css';
 
+// Keep shared caches (IITB's Varnish) from holding page HTML for a year: after a deploy,
+// stale HTML references CSS/JS chunks that no longer exist. Five minutes, then revalidate.
+export const revalidate = 300;
+
 export const metadata: Metadata = {
   title: {
     default: 'Centre for Traditional Indian Knowledge and Skills — IIT Bombay',
