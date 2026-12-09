@@ -103,15 +103,30 @@ export default function SecuritySettings({ email }: { email: string }) {
           setMessage('');
         }}
       />
-      <div className="grid items-start gap-6 lg:grid-cols-2">
-        <section className="admin-panel">
-          <h2 className="text-xl font-semibold">Login email</h2>
-          <p className="mb-6 mt-2 text-sm leading-6 text-stone-600">
-            You currently sign in with <span className="font-medium text-stone-900 [overflow-wrap:anywhere]">{email}</span>.
-            Your password stays the same when you change it.
-          </p>
-          <form onSubmit={changeEmail} className="space-y-4">
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="admin-panel flex flex-col">
+          <CardHeading
+            icon="mail"
+            title="Change email"
+            description="Sign in with a different email address."
+            note="Your password stays the same."
+          />
+          <form onSubmit={changeEmail} className="flex flex-1 flex-col gap-4">
             {/* Browser extensions can add fdprocessedid to these controls before hydration. */}
+            <label className="admin-label">
+              <span>Current email</span>
+              {/* Marked as the account's username so password managers fill it here, not in "New email". */}
+              <input
+                suppressHydrationWarning
+                readOnly
+                value={email}
+                type="email"
+                name="username"
+                autoComplete="username"
+                aria-readonly="true"
+                className="w-full cursor-default rounded-lg border border-dashed border-[#dec7a7] bg-[#f7eddf] px-3 py-2.5 text-sm font-medium text-stone-800 focus:outline-none"
+              />
+            </label>
             <label className="admin-label">
               <span>New email</span>
               <input
@@ -120,29 +135,40 @@ export default function SecuritySettings({ email }: { email: string }) {
                 type="email"
                 name="newEmail"
                 autoComplete="off"
+                placeholder="name@example.com"
                 required
                 maxLength={254}
               />
             </label>
             <PasswordInput
-              label="Current password"
+              label="Your password, to confirm it’s you"
               suppressHydrationWarning
               name="currentPassword"
               autoComplete="current-password"
               required
               maxLength={MAX_PASSWORD_LENGTH}
             />
-            <button suppressHydrationWarning className="admin-primary" disabled={busy}>
-              {busy ? 'Please wait…' : 'Update email'}
+            <button suppressHydrationWarning className="admin-primary mt-auto self-start" disabled={busy}>
+              {busy ? 'Please wait…' : 'Change email'}
             </button>
           </form>
         </section>
-        <section className="admin-panel">
-          <h2 className="text-xl font-semibold">Password</h2>
-          <p className="mb-6 mt-2 text-sm leading-6 text-stone-600">
-            Use a unique password with at least {MIN_PASSWORD_LENGTH} characters.
-          </p>
-          <form onSubmit={changePassword} className="space-y-4">
+        <section className="admin-panel flex flex-col">
+          <CardHeading
+            icon="key"
+            title="Change password"
+            description={`Choose a new password with at least ${MIN_PASSWORD_LENGTH} characters.`}
+            note="Your login email stays the same."
+          />
+          <form onSubmit={changePassword} className="flex flex-1 flex-col gap-4">
+            <input
+              type="email"
+              name="username"
+              autoComplete="username"
+              value={email}
+              readOnly
+              hidden
+            />
             <PasswordInput
               label="Current password"
               suppressHydrationWarning
@@ -169,11 +195,80 @@ export default function SecuritySettings({ email }: { email: string }) {
               minLength={MIN_PASSWORD_LENGTH}
               maxLength={MAX_PASSWORD_LENGTH}
             />
-            <button suppressHydrationWarning className="admin-primary" disabled={busy}>
-              {busy ? 'Please wait…' : 'Update password'}
+            <button suppressHydrationWarning className="admin-primary mt-auto self-start" disabled={busy}>
+              {busy ? 'Please wait…' : 'Change password'}
             </button>
           </form>
         </section>
+      </div>
+    </div>
+  );
+}
+
+// Icon paths: Lucide "mail", "key-round" and "info" (ISC licence, lucide.dev).
+function CardHeading({
+  icon,
+  title,
+  description,
+  note,
+}: {
+  icon: 'mail' | 'key';
+  title: string;
+  description: string;
+  note: string;
+}) {
+  return (
+    <div className="mb-6 flex items-start gap-4 border-b border-[#eadbc4] pb-5">
+      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-ctiks-red text-white shadow-sm ring-4 ring-[#fbeede]">
+        <svg
+          aria-hidden="true"
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          {icon === 'mail' ? (
+            <>
+              <rect width="20" height="16" x="2" y="4" rx="2" />
+              <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+            </>
+          ) : (
+            <>
+              <path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" />
+              <circle cx="16.5" cy="7.5" r=".5" fill="currentColor" />
+            </>
+          )}
+        </svg>
+      </span>
+      <div>
+        <h2 className="text-xl font-semibold">{title}</h2>
+        <p className="mt-1 text-sm leading-6 text-stone-600">{description}</p>
+        <p className="mt-3 inline-flex items-center gap-2 rounded-lg border border-[#ecd7b8] bg-[#fdf3e3] px-3 py-1.5 text-sm font-medium text-[#7a4a1e]">
+          <svg
+            aria-hidden="true"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="shrink-0"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <path d="M12 16v-4" />
+            <path d="M12 8h.01" />
+          </svg>
+          <span>
+            <span className="sr-only">Note: </span>
+            {note}
+          </span>
+        </p>
       </div>
     </div>
   );
