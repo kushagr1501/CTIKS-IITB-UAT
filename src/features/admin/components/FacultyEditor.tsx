@@ -316,8 +316,8 @@ export default function FacultyEditor({ profile, busy, error, onCancel, onSave }
               <h3 className="text-base font-semibold">Faculty login</h3>
               <p className="mt-2 text-base [overflow-wrap:anywhere]">{profile.loginEmail}</p>
               <p className="mt-2 text-sm leading-6 text-stone-600">
-                This faculty member already has a login. They can update their password on the Change password
-                page. Login access is available only while their category is Core Faculty.
+                This faculty member already has a login. They can change their login email or password on the
+                Account security page. Login access is available only while their category is Core Faculty.
               </p>
             </div>
           ) : category === 'CORE' ? (

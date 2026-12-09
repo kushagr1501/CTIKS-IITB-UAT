@@ -10,7 +10,8 @@ const databaseUrl = process.env.DIRECT_URL || process.env.DATABASE_URL;
 if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !password || password.length < 6 || !databaseUrl) {
   console.error(
     'Pass ADMIN_EMAIL and ADMIN_INITIAL_PASSWORD (at least 6 characters) with this command, for example:\n' +
-      "  ADMIN_EMAIL=admin@ctiks.local ADMIN_INITIAL_PASSWORD='NEW_PASSWORD' npm run admin:provision\n" +
+      "  ADMIN_EMAIL=ADMIN_LOGIN_EMAIL ADMIN_INITIAL_PASSWORD='NEW_PASSWORD' npm run admin:provision\n" +
+      'Use the email the admin currently signs in with (admin@ctiks.local unless it was changed).\n' +
       'Run it in the app container, which already has the database address. Do not save the password in env.prod.',
   );
   process.exit(1);
@@ -65,7 +66,7 @@ try {
   } finally {
     client.release();
   }
-  console.log(`Administrator credential provisioned for ${email}. Sign in with the new password, then change it under Change password.`);
+  console.log(`Administrator credential provisioned for ${email}. Sign in with the new password, then change it on the Account security page.`);
 } catch (error) {
   console.error(error instanceof Error && /^(An administrator|The configured email)/.test(error.message)
     ? error.message : 'Administrator provisioning failed. Check the database, migrations, and account state.');

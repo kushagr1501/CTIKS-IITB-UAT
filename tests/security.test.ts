@@ -13,7 +13,7 @@ import {
 import { csvCell, toCsv } from '../src/server/audit/csv';
 import { readJson } from '../src/server/http/body';
 import { hashPassword, verifyPassword } from '../src/server/auth/passwords';
-import { authRequestSchemas, isAuthPath } from '../src/server/auth/request-schema';
+import { accountEmailSchema, authRequestSchemas, isAuthPath } from '../src/server/auth/request-schema';
 import { credentialAccountWhere } from '../src/server/auth/credential-fields';
 import { presentAuditEvent } from '../src/features/admin/audit-presentation';
 import { localHttpEnabled, trustedOriginsFor } from '../src/server/auth/trusted-origins';
@@ -79,6 +79,21 @@ test('auth surface prevents signup, privilege fields, removed MFA routes, and un
     }).success,
     false,
   );
+});
+
+test('login email changes need a valid email and the current password, and accept no extra fields', () => {
+  const parsed = accountEmailSchema.safeParse({ newEmail: '  New.Admin@Example.org ', currentPassword: 'current' });
+  assert.equal(parsed.success, true);
+  if (parsed.success) assert.equal(parsed.data.newEmail, 'new.admin@example.org');
+  for (const body of [
+    { newEmail: 'not-an-email', currentPassword: 'current' },
+    { newEmail: 'admin@example.org', currentPassword: '' },
+    { newEmail: 'admin@example.org' },
+    { newEmail: `${'a'.repeat(250)}@example.org`, currentPassword: 'current' },
+    { newEmail: 'admin@example.org', currentPassword: 'current', role: 'ADMIN' },
+    { newEmail: 'admin@example.org', currentPassword: 'current', userId: 'someone-else' },
+  ])
+    assert.equal(accountEmailSchema.safeParse(body).success, false);
 });
 
 test('RBAC denies unknown, inherited, and ungranted roles', () => {

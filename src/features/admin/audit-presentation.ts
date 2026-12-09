@@ -55,6 +55,7 @@ const activityMessages: Record<string, string> = {
   LOGIN_FAILED: 'Sign-in failed.',
   LOGOUT: 'Signed out.',
   PASSWORD_CHANGED: 'Password changed.',
+  LOGIN_EMAIL_CHANGED: 'Login email changed.',
   SESSION_EXPIRED: 'Session expired.',
   AUDIT_EXPORTED: 'Activity history exported as CSV.',
   FACULTY_CREATED: 'Faculty profile created.',

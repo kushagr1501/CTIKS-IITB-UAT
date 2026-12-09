@@ -52,7 +52,7 @@ export default function FacultyCredentialsDialog({
       <p className="mt-2 text-lg font-medium [overflow-wrap:anywhere]">{credentials.name}</p>
       <p className="mt-4 text-base leading-7 text-stone-700">
         Copy these details before closing. The password cannot be viewed again after this popup closes. The
-        faculty member can update it on the Change password page.
+        faculty member can update it on the Account security page.
       </p>
       <dl className="mt-5 space-y-4 rounded-xl border border-stone-200 bg-stone-50 p-5">
         <div>

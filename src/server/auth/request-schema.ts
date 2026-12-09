@@ -22,6 +22,14 @@ export const authRequestSchemas = {
     .refine((value) => value.currentPassword !== value.newPassword, 'Choose a different password.'),
 } as const;
 
+// Handled by /api/account/email, not forwarded to Better Auth's verification-based change-email route.
+export const accountEmailSchema = z
+  .object({
+    newEmail: z.string().trim().toLowerCase().max(254).pipe(z.email('Enter a valid email address.')),
+    currentPassword: password,
+  })
+  .strict();
+
 export function isAuthPath(path: string): path is keyof typeof authRequestSchemas {
   return Object.hasOwn(authRequestSchemas, path);
 }

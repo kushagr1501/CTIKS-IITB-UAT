@@ -28,6 +28,7 @@ type RedisOperationName =
   | 'read session expiries'
   | 'acknowledge session expiry'
   | 'revoke faculty sessions'
+  | 'update account sessions'
   | 'touch session'
   | 'consume rate limit';
 

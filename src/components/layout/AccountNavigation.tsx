@@ -11,11 +11,11 @@ const adminLinks = [
   { href: '/admin/activities', label: 'Activities' },
   { href: '/admin/research', label: 'Research' },
   { href: '/admin/audit-logs', label: 'Audit logs' },
-  { href: '/admin/security', label: 'Change password' },
+  { href: '/admin/security', label: 'Account security' },
 ];
 const facultyLinks = [
   { href: '/faculty', label: 'My profile' },
-  { href: '/faculty/security', label: 'Change password' },
+  { href: '/faculty/security', label: 'Account security' },
 ];
 
 export default function AccountNavigation({ area }: { area: 'admin' | 'faculty' }) {
