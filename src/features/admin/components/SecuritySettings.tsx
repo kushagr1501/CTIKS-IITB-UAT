@@ -91,7 +91,7 @@ export default function SecuritySettings({ email }: { email: string }) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-xl">
+    <div className="mx-auto w-full max-w-5xl">
       {confirmation}
       <h1 className="font-display text-3xl text-ctiks-maroon">Account security</h1>
       <p className="mb-7 mt-2 text-sm text-stone-600">Change the email you sign in with, or your password.</p>
@@ -103,7 +103,7 @@ export default function SecuritySettings({ email }: { email: string }) {
           setMessage('');
         }}
       />
-      <div className="space-y-6">
+      <div className="grid items-start gap-6 lg:grid-cols-2">
         <section className="admin-panel">
           <h2 className="text-xl font-semibold">Login email</h2>
           <p className="mb-6 mt-2 text-sm leading-6 text-stone-600">
@@ -119,7 +119,7 @@ export default function SecuritySettings({ email }: { email: string }) {
                 className="admin-input"
                 type="email"
                 name="newEmail"
-                autoComplete="email"
+                autoComplete="off"
                 required
                 maxLength={254}
               />
