@@ -16,6 +16,7 @@ Tool terms: [glossary](../../docs/GLOSSARY.md).
 | `faculty-directory.ts`   | Directory and visibility checks.                         |
 | `faculty-accounts.ts`    | Provisioning, ownership, and faculty access.             |
 | `faculty-deletion.ts`    | Rollback, revocation, and identity reuse.                |
+| `faculty-media.ts`       | Upload ownership, safe cleanup, and sign-in limits.      |
 | `browser-ui.ts`          | People, Research, autosave, CSV, and publish flows.      |
 
 ## Connections and gotchas

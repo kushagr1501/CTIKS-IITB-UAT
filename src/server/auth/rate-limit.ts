@@ -24,3 +24,18 @@ export async function consumeRateLimit(key: string, maximum: number, windowSecon
   if (Number(count) > maximum)
     throw new HttpError(429, 'Too many attempts. Please wait before trying again.');
 }
+
+/** Gives back one attempt. It never creates a counter or extends its window. */
+export async function releaseRateLimit(key: string) {
+  await redisOperation('release rate limit', () =>
+    getRedis().eval(
+      `
+    local count = tonumber(redis.call('GET', KEYS[1]) or '0')
+    if count > 0 then return redis.call('DECR', KEYS[1]) end
+    return 0
+  `,
+      1,
+      `${redisPrefix()}:rate:${key}`,
+    ),
+  );
+}

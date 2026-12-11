@@ -2,7 +2,7 @@ import { getAuth } from '@/server/auth/config';
 import { verifyCsrf } from '@/server/auth/csrf';
 import { requireActor, type Actor } from '@/server/auth/session';
 import { authRequestSchemas, isAuthPath } from '@/server/auth/request-schema';
-import { consumeRateLimit, privateRateKey } from '@/server/auth/rate-limit';
+import { consumeRateLimit, privateRateKey, releaseRateLimit } from '@/server/auth/rate-limit';
 import { getDatabase } from '@/server/database/client';
 import { writeAudit } from '@/server/audit/write';
 import { readJson } from '@/server/http/body';
@@ -51,7 +51,8 @@ export async function POST(request: Request) {
     verifyCsrf(request);
     await consumeRateLimit('auth:global', 120, 60);
     const body = authRequestSchemas[path].parse(await readJson(request, 8192));
-    if ('email' in body) await consumeRateLimit(`login:${privateRateKey(body.email)}`, 10, 15 * 60);
+    const loginKey = 'email' in body ? `login:${privateRateKey(body.email)}` : undefined;
+    if (loginKey) await consumeRateLimit(loginKey, 10, 15 * 60);
 
     let actor: Actor | undefined;
     if (path === '/change-password' || path === '/sign-out') {
@@ -73,8 +74,11 @@ export async function POST(request: Request) {
       }),
     );
     const data: Record<string, unknown> = await response.json();
-    if (response.ok) await recordSuccessfulAction(path, data, actor);
-    else if (path === '/sign-in/email' && 'email' in body) {
+    if (response.ok) {
+      // Only failed sign-ins use up an account's limit. Redis trouble here must not undo a login.
+      if (loginKey) await releaseRateLimit(loginKey).catch(() => {});
+      await recordSuccessfulAction(path, data, actor);
+    } else if (path === '/sign-in/email' && 'email' in body) {
       await writeAudit({ action: 'LOGIN_FAILED', details: { submittedIdentifier: body.email } });
     }
     const headers = new Headers(response.headers);

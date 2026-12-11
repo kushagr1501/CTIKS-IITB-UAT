@@ -37,7 +37,7 @@ Passwords are stored only as scrambled hashes, so the old password cannot be rec
 
 3. Success says `Administrator credential provisioned for` followed by that email. Sign in with the new password, then change it again on the **Account security** page, because the terminal may keep the command in its history.
 
-Pass both values in the command only. Do not add them to Coolify's environment variables or `env.prod`: the app container does not receive them from there, and a saved password stays readable on the server. The command replaces the stored password and writes an `ADMIN_PASSWORD_PROVISIONED` entry to the audit log. It refuses a core faculty email, and it stops with `An administrator with a different email already exists` if the email does not match the admin's current login email. Browsers already signed in to the admin account stay signed in until their session ends.
+Pass both values in the command only. Do not add them to Coolify's environment variables or `env.prod`: the app container does not receive them from there, and a saved password stays readable on the server. The command replaces the stored password and writes an `ADMIN_PASSWORD_PROVISIONED` entry to the audit log. It refuses a core faculty email, and it stops with `An administrator with a different email already exists` if the email does not match the admin's current login email. It also signs the admin account out of every browser. If it prints a `WARNING` about existing sessions, the password did change but old logins may still work: check Redis and run the command again.
 
 ## Backups in Coolify
 

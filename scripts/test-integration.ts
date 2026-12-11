@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { spawn, type ChildProcess } from 'node:child_process';
-import { mkdir, writeFile, open } from 'node:fs/promises';
+import { execFile, spawn, type ChildProcess } from 'node:child_process';
+import { mkdir, mkdtemp, rm, writeFile, open } from 'node:fs/promises';
 import type { FileHandle } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { promisify } from 'node:util';
 import { config } from 'dotenv';
 import pg from 'pg';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -21,6 +23,7 @@ import { checkFacultyDirectory } from './integration/faculty-directory';
 import { createFacultyAccount, checkFacultyAccess } from './integration/faculty-accounts';
 import { checkFacultyDeletion } from './integration/faculty-deletion';
 import { checkAudit } from './integration/audit';
+import { checkFacultyMedia } from './integration/faculty-media';
 
 config({ path: ['.env.migrations.local', '.env.local'], quiet: true });
 if (!process.env.DIRECT_URL)
@@ -41,6 +44,7 @@ const origin = `http://127.0.0.1:${port}`;
 let server: ChildProcess | undefined;
 let database: PrismaClient | undefined;
 let logFile: FileHandle | undefined;
+let mediaDirectory: string | undefined;
 
 async function stopServer() {
   if (!server || server.exitCode !== null) return;
@@ -126,6 +130,7 @@ try {
 
   connection.searchParams.set('schema', schema);
   await mkdir(resolve('.private'), { recursive: true });
+  mediaDirectory = await mkdtemp(join(tmpdir(), 'ctiks-test-media-'));
   const logPath = `.private/integration-server-${schema}.log`;
   logFile = await open(resolve(logPath), 'wx');
   console.log(`Integration server log: ${logPath}`);
@@ -150,6 +155,7 @@ try {
         BETTER_AUTH_SECRET: randomBytes(48).toString('base64url'),
         CTIKS_TEST_DIST_DIR: '.next-integration',
         REDIS_NAMESPACE: schema,
+        CTIKS_LOCAL_MEDIA_DIR: mediaDirectory,
       },
       stdio: ['ignore', logFile.fd, logFile.fd],
       windowsHide: true,
@@ -347,6 +353,34 @@ try {
   await checkAdminFacultyUi(browser, origin);
   await checkAdminResearchUi(browser, origin);
 
+  await checkFacultyMedia(database, origin, mediaDirectory);
+
+  // The reset command connects with pg, which needs the test schema as a search path.
+  const resetConnection = new URL(connection);
+  resetConnection.searchParams.delete('schema');
+  resetConnection.searchParams.set('options', `-c search_path=${schema}`);
+  const resetPassword = randomBytes(24).toString('base64url');
+  const reset = await promisify(execFile)(process.execPath, [resolve('scripts/provision-admin.mjs')], {
+    env: {
+      ...process.env,
+      DIRECT_URL: resetConnection.toString(),
+      REDIS_NAMESPACE: schema,
+      ADMIN_EMAIL: email,
+      ADMIN_INITIAL_PASSWORD: resetPassword,
+    },
+  });
+  assert.match(reset.stdout, /Signed out [1-9]\d* existing administrator session/);
+  await expectStatus(
+    await browser.request('/api/admin/faculty'),
+    401,
+    'administrator password reset signs out existing sessions',
+  );
+  await expectStatus(
+    await browser.request('/api/auth/sign-in/email', { method: 'POST', body: { email, password: resetPassword } }),
+    200,
+    'administrator signs in with the reset password',
+  );
+
   for (let attempt = 0; attempt < 12; attempt++) {
     const response = await browser.request('/api/auth/sign-in/email', {
       method: 'POST',
@@ -367,6 +401,7 @@ try {
   await stopServer();
   await logFile?.close();
   await database?.$disconnect();
+  if (mediaDirectory) await rm(mediaDirectory, { recursive: true, force: true });
   // Remove only this run's random namespace, never shared application keys.
   try {
     if (redis.status === 'ready') {

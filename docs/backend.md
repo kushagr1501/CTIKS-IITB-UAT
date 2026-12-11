@@ -21,7 +21,8 @@ routes in `src/app/api/auth/[...all]/route.ts`. Passwords use Argon2id hashes, a
 than plain text.
 
 Users and password hashes are stored in PostgreSQL. Redis stores sessions, active session indexes, temporary
-authentication data, and rate-limit counters. A rate limit caps repeated requests. Redis failure denies
+authentication data, and rate-limit counters. A rate limit caps repeated requests. Only failed sign-ins use up an
+account's sign-in limit; a separate site-wide limit counts every authentication request. Redis failure denies
 protected operations instead of accepting an unvalidated cookie.
 
 - `ADMIN` manages People, Activities, Research, and audit access.

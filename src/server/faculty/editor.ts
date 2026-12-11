@@ -6,7 +6,8 @@ import { assertPermission, type Actor } from '@/server/auth/session';
 import { HttpError } from '@/server/http/errors';
 import { auditData } from '@/server/audit/write';
 import { readStudentSocialLinks } from '@/features/faculty/student-schema';
-import { isOwnedFacultyMediaUrl, isOwnedStudentPhotoUrl, localMediaEnabled, profilePictureStem } from '@/server/local-media';
+import { isOwnedMediaUrl, localMediaEnabled } from '@/server/local-media';
+import { mediaUsedByFaculty } from '@/server/media-references';
 import {
   facultyContentRequestSchema,
   type AcademicContent,
@@ -318,17 +319,12 @@ export async function writeOwnFacultyContent(tx: Prisma.TransactionClient, actor
   if (hasLocalMedia && !localMediaEnabled()) {
     throw new HttpError(400, 'Media storage is not configured.');
   }
-  if (profile.slug !== 'vijayaraghavan-m-chariar') {
-    const ownPhoto = new RegExp(`^/api/local-media/${profilePictureStem(profile.slug)}(?:-[0-9]+)?\\.(?:jpg|png|webp)$`, 'i');
-    const localUrls = JSON.stringify(request.content).match(/\/api\/local-media\/[^"\\]+/g) ?? [];
-    if (localUrls.some((url) =>
-      !ownPhoto.test(url) &&
-      !isOwnedStudentPhotoUrl(profile.slug, url) &&
-      !isOwnedFacultyMediaUrl(profile.slug, url)
-    )) {
-      throw new HttpError(400, 'Only your own uploaded files can be used in your profile.');
-    }
-  }
+  const localUrls = JSON.stringify(request.content).match(/\/api\/local-media\/[^"\\]+/g) ?? [];
+  const unowned = [...new Set(localUrls)].filter((url) => !isOwnedMediaUrl(profile.slug, url));
+  // Older uploads have no owner in their name; they stay valid where this profile already uses them.
+  const alreadyUsed = await mediaUsedByFaculty(tx, profile.slug, unowned);
+  if (unowned.some((url) => !alreadyUsed.has(url)))
+    throw new HttpError(400, 'Only your own uploaded files can be used in your profile.');
   if (profile.version !== request.profileVersion)
     throw new HttpError(
       409,

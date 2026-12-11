@@ -1,6 +1,5 @@
 import { unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { Prisma } from '@/generated/prisma/client';
 import { authorizedRequest } from '@/server/http/authorized-handler';
 import { getOwnFacultyEditor } from '@/server/faculty/editor';
 import { getDatabase } from '@/server/database/client';
@@ -11,13 +10,13 @@ import {
   localMediaNamePattern,
   profilePictureStem,
   studentPhotoStem,
-  isOwnedStudentPhotoUrl,
   facultyMediaStem,
-  isOwnedFacultyMediaUrl,
+  isOwnedMediaUrl,
   requireLocalMediaAvailable,
   validateMediaFile,
   MAX_PDF_BYTES,
 } from '@/server/local-media';
+import { isMediaReferenced, mediaUsedByFaculty } from '@/server/media-references';
 import { HttpError } from '@/server/http/errors';
 
 
@@ -96,33 +95,24 @@ export function DELETE(request: Request) {
     const urls = [...new Set(body.urls)];
     if (urls.some((url) => typeof url !== 'string')) throw new HttpError(400, 'Invalid local media URL.');
 
-    const directory = localMediaDirectory();
-    const database = getDatabase();
-    let deleted = 0;
-    for (const url of urls as string[]) {
+    const files = (urls as string[]).map((url) => {
       const match = /^\/api\/local-media\/([a-z0-9][a-z0-9-]{0,79})\.(jpg|png|webp|pdf)$/i.exec(url);
       if (!match || !localMediaNamePattern.test(match[1])) throw new HttpError(400, 'Invalid local media URL.');
-      const [, stem] = match;
-      if (
-        faculty.identity.slug !== 'vijayaraghavan-m-chariar' &&
-        (!isOwnedFacultyMediaUrl(faculty.identity.slug, url) &&
-          !new RegExp(`^${profilePictureStem(faculty.identity.slug)}(?:-[0-9]+)?$`, 'i').test(stem) &&
-          !isOwnedStudentPhotoUrl(faculty.identity.slug, url))
-      ) {
-        throw new HttpError(403, 'You can only clean up your own files.');
-      }
-      const referenced = await database.$queryRaw<{ used: boolean }[]>(Prisma.sql`
-        SELECT EXISTS (
-          SELECT 1 FROM "faculty_profiles" WHERE "imageUrl" = ${url}
-          UNION ALL SELECT 1 FROM "faculty_profile_revisions" WHERE "imageUrl" = ${url}
-          UNION ALL SELECT 1 FROM "faculty_publications" WHERE "url" = ${url}
-          UNION ALL SELECT 1 FROM "faculty_patents" WHERE "url" = ${url}
-          UNION ALL SELECT 1 FROM "faculty_students" WHERE "imageUrl" = ${url}
-        ) AS "used"
-      `);
-      if (referenced[0]?.used) continue;
+      return { url, name: `${match[1]}.${match[2]}`, owned: isOwnedMediaUrl(faculty.identity.slug, url) };
+    });
+
+    const database = getDatabase();
+    // Older files without an owner in their name are kept, even after this profile stops using them.
+    const unowned = files.filter((file) => !file.owned).map((file) => file.url);
+    const keep = await mediaUsedByFaculty(database, faculty.identity.slug, unowned);
+    if (unowned.some((url) => !keep.has(url))) throw new HttpError(403, 'You can only clean up your own files.');
+
+    const directory = localMediaDirectory();
+    let deleted = 0;
+    for (const { url, name, owned } of files) {
+      if (!owned || (await isMediaReferenced(database, url))) continue;
       try {
-        await unlink(path.join(/*turbopackIgnore: true*/ directory, `${stem}.${match[2]}`));
+        await unlink(path.join(/*turbopackIgnore: true*/ directory, name));
         deleted += 1;
       } catch (error) {
         if (!(error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT')) throw error;
