@@ -8,7 +8,14 @@ import PasswordInput from '@/components/ui/PasswordInput';
 import AdminNotice from './AdminNotice';
 import { useActionConfirmation } from './ActionConfirmation';
 
-export default function SecuritySettings({ email }: { email: string }) {
+export default function SecuritySettings({
+  email,
+  mustChangePassword = false,
+}: {
+  email: string;
+  /** Signed in with a temporary password: only the password form is available until it is replaced. */
+  mustChangePassword?: boolean;
+}) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -91,10 +98,16 @@ export default function SecuritySettings({ email }: { email: string }) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl">
+    <div className={`mx-auto w-full ${mustChangePassword ? 'max-w-xl' : 'max-w-5xl'}`}>
       {confirmation}
-      <h1 className="font-display text-3xl text-ctiks-maroon">Account security</h1>
-      <p className="mb-7 mt-2 text-sm text-stone-600">Change the email you sign in with, or your password.</p>
+      <div className={`mb-7 ${mustChangePassword ? 'text-center' : ''}`}>
+        <h1 className="font-display text-3xl text-ctiks-maroon">Account security</h1>
+        <p className="mt-2 text-sm text-stone-600">
+          {mustChangePassword
+            ? 'You signed in with a temporary password. Choose your own password to continue.'
+            : 'Change the email you sign in with, or your password.'}
+        </p>
+      </div>
       <AdminNotice
         message={error || message}
         error={Boolean(error)}
@@ -103,56 +116,58 @@ export default function SecuritySettings({ email }: { email: string }) {
           setMessage('');
         }}
       />
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section className="admin-panel flex flex-col">
-          <CardHeading
-            icon="mail"
-            title="Change email"
-            description="Sign in with a different email address."
-            note="Your password stays the same."
-          />
-          <form onSubmit={changeEmail} className="flex flex-1 flex-col gap-4">
-            {/* Browser extensions can add fdprocessedid to these controls before hydration. */}
-            <label className="admin-label">
-              <span>Current email</span>
-              {/* Marked as the account's username so password managers fill it here, not in "New email". */}
-              <input
-                suppressHydrationWarning
-                readOnly
-                value={email}
-                type="email"
-                name="username"
-                autoComplete="username"
-                aria-readonly="true"
-                className="w-full cursor-default rounded-lg border border-dashed border-[#dec7a7] bg-[#f7eddf] px-3 py-2.5 text-sm font-medium text-stone-800 focus:outline-none"
-              />
-            </label>
-            <label className="admin-label">
-              <span>New email</span>
-              <input
-                suppressHydrationWarning
-                className="admin-input"
-                type="email"
-                name="newEmail"
-                autoComplete="off"
-                placeholder="name@example.com"
-                required
-                maxLength={254}
-              />
-            </label>
-            <PasswordInput
-              label="Your password, to confirm it’s you"
-              suppressHydrationWarning
-              name="currentPassword"
-              autoComplete="current-password"
-              required
-              maxLength={MAX_PASSWORD_LENGTH}
+      <div className={`grid gap-6 ${mustChangePassword ? '' : 'lg:grid-cols-2'}`}>
+        {!mustChangePassword && (
+          <section className="admin-panel flex flex-col">
+            <CardHeading
+              icon="mail"
+              title="Change email"
+              description="Sign in with a different email address."
+              note="Your password stays the same."
             />
-            <button suppressHydrationWarning className="admin-primary mt-auto self-start" disabled={busy}>
-              {busy ? 'Please wait…' : 'Change email'}
-            </button>
-          </form>
-        </section>
+            <form onSubmit={changeEmail} className="flex flex-1 flex-col gap-4">
+              {/* Browser extensions can add fdprocessedid to these controls before hydration. */}
+              <label className="admin-label">
+                <span>Current email</span>
+                {/* Marked as the account's username so password managers fill it here, not in "New email". */}
+                <input
+                  suppressHydrationWarning
+                  readOnly
+                  value={email}
+                  type="email"
+                  name="username"
+                  autoComplete="username"
+                  aria-readonly="true"
+                  className="w-full cursor-default rounded-lg border border-dashed border-[#dec7a7] bg-[#f7eddf] px-3 py-2.5 text-sm font-medium text-stone-800 focus:outline-none"
+                />
+              </label>
+              <label className="admin-label">
+                <span>New email</span>
+                <input
+                  suppressHydrationWarning
+                  className="admin-input"
+                  type="email"
+                  name="newEmail"
+                  autoComplete="off"
+                  placeholder="name@example.com"
+                  required
+                  maxLength={254}
+                />
+              </label>
+              <PasswordInput
+                label="Your password, to confirm it’s you"
+                suppressHydrationWarning
+                name="currentPassword"
+                autoComplete="current-password"
+                required
+                maxLength={MAX_PASSWORD_LENGTH}
+              />
+              <button suppressHydrationWarning className="admin-primary mt-auto self-start" disabled={busy}>
+                {busy ? 'Please wait…' : 'Change email'}
+              </button>
+            </form>
+          </section>
+        )}
         <section className="admin-panel flex flex-col">
           <CardHeading
             icon="key"
@@ -161,16 +176,9 @@ export default function SecuritySettings({ email }: { email: string }) {
             note="Your login email stays the same."
           />
           <form onSubmit={changePassword} className="flex flex-1 flex-col gap-4">
-            <input
-              type="email"
-              name="username"
-              autoComplete="username"
-              value={email}
-              readOnly
-              hidden
-            />
+            <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />
             <PasswordInput
-              label="Current password"
+              label={mustChangePassword ? 'Temporary password' : 'Current password'}
               suppressHydrationWarning
               name="currentPassword"
               autoComplete="current-password"

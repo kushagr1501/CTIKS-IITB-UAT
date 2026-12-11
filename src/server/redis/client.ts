@@ -31,7 +31,8 @@ type RedisOperationName =
   | 'update account sessions'
   | 'touch session'
   | 'consume rate limit'
-  | 'release rate limit';
+  | 'release rate limit'
+  | 'clear rate limit';
 
 export async function redisOperation<T>(name: RedisOperationName, operation: () => Promise<T>): Promise<T> {
   try {

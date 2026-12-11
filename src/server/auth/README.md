@@ -17,6 +17,8 @@ Tool terms: [glossary](../../../docs/GLOSSARY.md).
 | `csrf.ts`           | Origin and signed write-token checks.           |
 | `redis-storage.ts`  | Session lifecycle and expiry metadata.          |
 | `permissions.ts`    | Role permission map.                            |
+| `confirm-password.ts` | Password re-check before sensitive actions.   |
+| `temporary-password.ts` | Temporary password format and lifetime.     |
 
 ## Connections and gotchas
 

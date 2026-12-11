@@ -9,7 +9,10 @@ import { hasPermission, type Permission } from './permissions';
 // Layouts and pages share this check only during the current server render.
 const getPageActor = cache(async () => requireActor(await headers()));
 
-export async function requirePageActor(permission?: Permission) {
+export async function requirePageActor(
+  permission?: Permission,
+  { allowTemporaryPassword = false }: { allowTemporaryPassword?: boolean } = {},
+) {
   let actor;
   try {
     actor = await getPageActor();
@@ -19,5 +22,6 @@ export async function requirePageActor(permission?: Permission) {
   }
   if (permission && !hasPermission(actor.role, permission))
     redirect(actor.role === 'ADMIN' ? '/admin/people' : '/faculty');
+  if (actor.mustChangePassword && !allowTemporaryPassword) redirect('/faculty/security');
   return actor;
 }

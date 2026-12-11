@@ -24,6 +24,7 @@ import { createFacultyAccount, checkFacultyAccess } from './integration/faculty-
 import { checkFacultyDeletion } from './integration/faculty-deletion';
 import { checkAudit } from './integration/audit';
 import { checkFacultyMedia } from './integration/faculty-media';
+import { checkFacultyPasswordReset } from './integration/faculty-password-reset';
 
 config({ path: ['.env.migrations.local', '.env.local'], quiet: true });
 if (!process.env.DIRECT_URL)
@@ -163,8 +164,7 @@ try {
   );
   let ready = false;
   for (let attempt = 0; attempt < 120; attempt++) {
-    if (server.exitCode !== null)
-      throw new Error(`Integration server stopped. See ${logPath}.`);
+    if (server.exitCode !== null) throw new Error(`Integration server stopped. See ${logPath}.`);
     try {
       ready = (await fetch(origin + '/login')).ok;
     } catch {
@@ -354,6 +354,7 @@ try {
   await checkAdminResearchUi(browser, origin);
 
   await checkFacultyMedia(database, origin, mediaDirectory);
+  await checkFacultyPasswordReset(database, browser, password);
 
   // The reset command connects with pg, which needs the test schema as a search path.
   const resetConnection = new URL(connection);
@@ -376,7 +377,10 @@ try {
     'administrator password reset signs out existing sessions',
   );
   await expectStatus(
-    await browser.request('/api/auth/sign-in/email', { method: 'POST', body: { email, password: resetPassword } }),
+    await browser.request('/api/auth/sign-in/email', {
+      method: 'POST',
+      body: { email, password: resetPassword },
+    }),
     200,
     'administrator signs in with the reset password',
   );

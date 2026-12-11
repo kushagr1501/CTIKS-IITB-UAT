@@ -32,6 +32,9 @@ protected operations instead of accepting an unvalidated cookie.
 - Sessions expire after eight hours, or after 30 minutes without a protected request. Leaving a page open is
   not the same as making an authenticated request.
 - Password changes are voluntary and revoke other browser sessions.
+- An administrator can give core faculty a temporary password from the People directory, after confirming their own
+  password. It is shown once, ends the person's sessions, and stops working after 24 hours. Until they replace
+  it, they can reach only the password page. `accounts."temporaryPasswordExpiresAt"` records this state.
 
 The current role and linked profile are checked again on protected requests. The browser gets an HttpOnly
 cookie, which browser JavaScript cannot read as a plain token. Production cookies require HTTPS. Cookie policy

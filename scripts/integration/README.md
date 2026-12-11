@@ -17,6 +17,7 @@ Tool terms: [glossary](../../docs/GLOSSARY.md).
 | `faculty-accounts.ts`    | Provisioning, ownership, and faculty access.             |
 | `faculty-deletion.ts`    | Rollback, revocation, and identity reuse.                |
 | `faculty-media.ts`       | Upload ownership, safe cleanup, and sign-in limits.      |
+| `faculty-password-reset.ts` | Temporary passwords, forced change, and expiry.       |
 | `browser-ui.ts`          | People, Research, autosave, CSV, and publish flows.      |
 
 ## Connections and gotchas

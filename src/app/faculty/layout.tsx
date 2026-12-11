@@ -9,7 +9,8 @@ export const metadata: Metadata = { title: 'Faculty account', robots: { index: f
 export const dynamic = 'force-dynamic';
 
 export default async function FacultyLayout({ children }: { children: ReactNode }) {
-  const actor = await requirePageActor('faculty.self.read');
+  // Each page applies the temporary-password rule, so the password page can still render here.
+  const actor = await requirePageActor('faculty.self.read', { allowTemporaryPassword: true });
   if (actor.role === 'ADMIN') redirect('/admin/people');
   return (
     <div className="min-h-screen bg-ctiks-cream text-ctiks-maroon">

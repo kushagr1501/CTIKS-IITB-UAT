@@ -6,12 +6,12 @@ import { replaceFacultyProfile } from '../faculty-order';
 import {
   FACULTY_CATEGORIES,
   type FacultyCategory,
-  type FacultyLogin,
   type FacultyRecord,
   type FacultySubmission,
 } from '../types';
 import FacultyEditor from './FacultyEditor';
-import FacultyCredentialsDialog from './FacultyCredentialsDialog';
+import FacultyCredentialsDialog, { type ShownCredentials } from './FacultyCredentialsDialog';
+import ResetPasswordDialog from './ResetPasswordDialog';
 import DeleteFacultyDialog from './DeleteFacultyDialog';
 import AdminNotice from './AdminNotice';
 import { useActionConfirmation } from './ActionConfirmation';
@@ -27,7 +27,8 @@ export default function FacultyManager({ initialFaculty }: { initialFaculty: Fac
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
-  const [credentials, setCredentials] = useState<(FacultyLogin & { name: string }) | null>(null);
+  const [credentials, setCredentials] = useState<ShownCredentials | null>(null);
+  const [pendingReset, setPendingReset] = useState<FacultyRecord | null>(null);
   const [pendingDelete, setPendingDelete] = useState<FacultyRecord | null>(null);
   const [deleteError, setDeleteError] = useState('');
   const selected = editor && editor !== 'new' ? editor : null;
@@ -54,7 +55,10 @@ export default function FacultyManager({ initialFaculty }: { initialFaculty: Fac
         const form = new FormData();
         form.set('file', photo);
         form.set('slug', values.slug);
-        const uploaded = await apiJson<{ url: string }>('/api/admin/faculty/media', { method: 'POST', body: form });
+        const uploaded = await apiJson<{ url: string }>('/api/admin/faculty/media', {
+          method: 'POST',
+          body: form,
+        });
         values = { ...values, imageUrl: uploaded.url };
       }
       const { faculty: profile } = await apiJson<{ faculty: FacultyRecord }>(
@@ -176,6 +180,17 @@ export default function FacultyManager({ initialFaculty }: { initialFaculty: Fac
           onDelete={confirmDelete}
         />
       )}
+      {pendingReset && (
+        <ResetPasswordDialog
+          profile={pendingReset}
+          onClose={() => setPendingReset(null)}
+          onReset={(login) => {
+            setPendingReset(null);
+            setCredentials({ ...login, name: pendingReset.name });
+            setMessage(`The password for ${pendingReset.name} was reset.`);
+          }}
+        />
+      )}
       {credentials && (
         <FacultyCredentialsDialog credentials={credentials} onClose={() => setCredentials(null)} />
       )}
@@ -241,9 +256,7 @@ export default function FacultyManager({ initialFaculty }: { initialFaculty: Fac
               <h2 id="faculty-list-heading" className="text-lg font-semibold text-stone-900">
                 Browse people
               </h2>
-              <p className="mt-1 text-sm leading-6 text-stone-600">
-                Find a profile or choose a category.
-              </p>
+              <p className="mt-1 text-sm leading-6 text-stone-600">Find a profile or choose a category.</p>
             </div>
             <label className={filterStyles.search}>
               <span className="sr-only">Search people by name or department</span>
@@ -284,8 +297,7 @@ export default function FacultyManager({ initialFaculty }: { initialFaculty: Fac
         <div className="flex min-h-14 flex-wrap items-center justify-between gap-2 border-t border-stone-100 px-5 py-3 sm:px-6">
           <p role="status" aria-live="polite" aria-atomic="true" className="text-sm text-stone-600">
             <span className="font-semibold text-stone-900">{filtered.length}</span>
-            {hasFilters ? ` of ${faculty.length}` : ''}{' '}
-            {filtered.length === 1 ? 'profile' : 'profiles'}
+            {hasFilters ? ` of ${faculty.length}` : ''} {filtered.length === 1 ? 'profile' : 'profiles'}
           </p>
           {hasFilters ? (
             <button
@@ -302,7 +314,7 @@ export default function FacultyManager({ initialFaculty }: { initialFaculty: Fac
         <div className="overflow-x-auto">
           <table data-faculty-table className="w-full min-w-[920px] text-left text-sm text-stone-700">
             <caption className="sr-only">
-              People profiles and controls to edit, show, hide, or delete each profile.
+              People profiles and controls to edit, show, hide, or delete each profile, or reset a password.
             </caption>
             <thead>
               <tr className="border-y border-stone-200 bg-stone-50 text-stone-600">
@@ -347,6 +359,22 @@ export default function FacultyManager({ initialFaculty }: { initialFaculty: Fac
                           <p className="mt-1 break-all text-xs leading-5 text-stone-500">
                             Login: {person.loginEmail}
                           </p>
+                        )}
+                        {person.loginEmail && person.category === 'CORE' && (
+                          <button
+                            type="button"
+                            className="mt-1 inline-flex min-h-8 items-center text-sm font-semibold text-ctiks-red hover:underline disabled:cursor-wait disabled:opacity-50"
+                            disabled={busy || Boolean(editor) || !hydrated}
+                            aria-label={`Reset password for ${person.name}`}
+                            aria-haspopup="dialog"
+                            onClick={() => {
+                              setPendingReset(person);
+                              setError('');
+                              setMessage('');
+                            }}
+                          >
+                            Reset password
+                          </button>
                         )}
                       </div>
                     </div>

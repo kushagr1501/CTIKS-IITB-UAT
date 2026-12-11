@@ -2,7 +2,8 @@ import { getAuth } from '@/server/auth/config';
 import { verifyCsrf } from '@/server/auth/csrf';
 import { requireActor, type Actor } from '@/server/auth/session';
 import { authRequestSchemas, isAuthPath } from '@/server/auth/request-schema';
-import { consumeRateLimit, privateRateKey, releaseRateLimit } from '@/server/auth/rate-limit';
+import { consumeRateLimit, loginRateKey, releaseRateLimit } from '@/server/auth/rate-limit';
+import { TEMPORARY_PASSWORD_HOURS, TEMPORARY_PASSWORD_EXPIRED } from '@/server/auth/temporary-password';
 import { getDatabase } from '@/server/database/client';
 import { writeAudit } from '@/server/audit/write';
 import { readJson } from '@/server/http/body';
@@ -44,6 +45,14 @@ async function recordSuccessfulAction(path: string, data: Record<string, unknown
   }
 }
 
+function signInError(status: number, code: unknown) {
+  if (status === 429) return 'Too many attempts. Please try again later.';
+  // Sent only after the password itself was correct, so it does not reveal which accounts exist.
+  if (code === TEMPORARY_PASSWORD_EXPIRED)
+    return `This temporary password has expired after ${TEMPORARY_PASSWORD_HOURS} hours. Ask the administrator for a new one.`;
+  return 'The email or password could not be verified.';
+}
+
 export async function POST(request: Request) {
   try {
     const path = new URL(request.url).pathname.slice('/api/auth'.length);
@@ -51,7 +60,7 @@ export async function POST(request: Request) {
     verifyCsrf(request);
     await consumeRateLimit('auth:global', 120, 60);
     const body = authRequestSchemas[path].parse(await readJson(request, 8192));
-    const loginKey = 'email' in body ? `login:${privateRateKey(body.email)}` : undefined;
+    const loginKey = 'email' in body ? loginRateKey(body.email) : undefined;
     if (loginKey) await consumeRateLimit(loginKey, 10, 15 * 60);
 
     let actor: Actor | undefined;
@@ -86,12 +95,7 @@ export async function POST(request: Request) {
     headers.set('cache-control', 'no-store');
     const safeData =
       !response.ok && path === '/sign-in/email'
-        ? {
-            error:
-              response.status === 429
-                ? 'Too many attempts. Please try again later.'
-                : 'The email or password could not be verified.',
-          }
+        ? { error: signInError(response.status, data.code) }
         : removeTokens(data);
     return Response.json(safeData, { status: response.status, headers });
   } catch (error) {

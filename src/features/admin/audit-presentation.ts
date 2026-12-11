@@ -38,7 +38,17 @@ const fieldLabels: Record<string, string> = {
   loginEmail: 'Login email',
   role: 'Account role',
   loginDisabled: 'Linked login disabled',
+  temporaryPasswordExpiresAt: 'Temporary password expires (IST)',
 };
+
+const dateFields = new Set([
+  'lastActivityAt',
+  'expiredAt',
+  'detectedAt',
+  'eventStartAt',
+  'eventEndAt',
+  'temporaryPasswordExpiresAt',
+]);
 
 const activityMessages: Record<string, string> = {
   RESEARCH_CREATED: 'Research area created.',
@@ -64,6 +74,7 @@ const activityMessages: Record<string, string> = {
   FACULTY_SHOWN: 'Faculty profile made visible on the website.',
   FACULTY_HIDDEN: 'Faculty profile hidden from the website.',
   FACULTY_LOGIN_CREATED: 'Login created for this core faculty member.',
+  FACULTY_PASSWORD_RESET: 'Temporary password created for this core faculty member.',
   FACULTY_DELETED: 'Faculty profile permanently deleted.',
   FACULTY_DRAFT_SAVED: 'Faculty member saved a private profile draft.',
   FACULTY_DRAFT_DISCARDED: 'Faculty member discarded their profile draft.',
@@ -105,8 +116,7 @@ function formatValue(field: string, value: unknown): string {
       return FACULTY_CATEGORIES[value as keyof typeof FACULTY_CATEGORIES];
     if (field === 'status' && ['DRAFT', 'PUBLISHED'].includes(value))
       return value === 'DRAFT' ? 'Draft' : 'Published';
-    if (['lastActivityAt', 'expiredAt', 'detectedAt', 'eventStartAt', 'eventEndAt'].includes(field))
-      return formatAuditTime(value);
+    if (dateFields.has(field)) return formatAuditTime(value);
     return value;
   }
   if (Array.isArray(value)) return value.map((entry) => formatValue(field, entry)).join(', ') || 'None';

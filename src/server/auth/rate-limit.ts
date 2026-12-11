@@ -8,6 +8,11 @@ export function privateRateKey(value: string) {
   return createHmac('sha256', getEnvironment().BETTER_AUTH_SECRET).update(value).digest('hex');
 }
 
+/** Email addresses are hashed so Redis never stores who tried to sign in. */
+export function loginRateKey(email: string) {
+  return `login:${privateRateKey(email.toLowerCase())}`;
+}
+
 export async function consumeRateLimit(key: string, maximum: number, windowSeconds: number) {
   const count = await redisOperation('consume rate limit', () =>
     getRedis().eval(
@@ -23,6 +28,10 @@ export async function consumeRateLimit(key: string, maximum: number, windowSecon
   );
   if (Number(count) > maximum)
     throw new HttpError(429, 'Too many attempts. Please wait before trying again.');
+}
+
+export async function clearRateLimit(key: string) {
+  await redisOperation('clear rate limit', () => getRedis().del(`${redisPrefix()}:rate:${key}`));
 }
 
 /** Gives back one attempt. It never creates a counter or extends its window. */

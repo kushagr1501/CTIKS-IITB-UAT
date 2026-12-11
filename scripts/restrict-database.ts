@@ -55,6 +55,7 @@ try {
   await pool.query('GRANT INSERT ON users, accounts TO ctiks_app');
   await pool.query('GRANT DELETE ON faculty_profiles, accounts TO ctiks_app');
   await pool.query('GRANT UPDATE (email) ON users TO ctiks_app');
+  await pool.query('GRANT UPDATE ("temporaryPasswordExpiresAt") ON accounts TO ctiks_app');
   await pool.query('GRANT SELECT, INSERT, UPDATE, DELETE ON activities TO ctiks_app');
   await pool.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON
     faculty_profile_revisions, faculty_education, faculty_experience,

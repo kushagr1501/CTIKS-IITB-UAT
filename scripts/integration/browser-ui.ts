@@ -334,3 +334,59 @@ export async function checkProfessorEditorUi(session: Session, origin: string) {
     await browser.close();
   }
 }
+
+export async function checkPasswordResetUi(
+  session: Session,
+  origin: string,
+  { name, email, adminPassword }: { name: string; email: string; adminPassword: string },
+) {
+  const admin = await openAuthenticatedPage(session, origin);
+  const faculty = await openAuthenticatedPage({ cookies: new Map() }, origin);
+  try {
+    const { page } = admin;
+    await page.goto(`${origin}/admin/people`, { waitUntil: 'networkidle' });
+    await uiExpect(page.getByRole('button', { name: 'Reset password for No Login Faculty' })).toHaveCount(0);
+    await page.getByRole('button', { name: `Reset password for ${name}` }).click();
+    const confirm = page.getByRole('dialog', { name: 'Reset password?' });
+    await confirm.getByLabel('Your administrator password', { exact: true }).fill('wrong-password');
+    await confirm.getByRole('button', { name: 'Reset password', exact: true }).click();
+    await uiExpect(confirm.getByRole('alert')).toHaveText('Your current password is incorrect.');
+    await confirm.getByLabel('Your administrator password', { exact: true }).fill(adminPassword);
+    await confirm.getByRole('button', { name: 'Reset password', exact: true }).click();
+    const created = page.getByRole('dialog', { name: 'Temporary password created' });
+    await uiExpect(created).toContainText(email);
+    const temporary = (await created.locator('dd').nth(2).innerText()).trim();
+    await created.getByRole('button', { name: 'Close' }).click();
+    await uiExpect(created).toHaveCount(0);
+    await uiExpect(page.getByText(temporary)).toHaveCount(0);
+
+    const own = faculty.page;
+    await own.goto(`${origin}/login`, { waitUntil: 'networkidle' });
+    await own.getByLabel('Email').fill(email);
+    await own.getByLabel('Password', { exact: true }).fill(temporary);
+    await own.getByRole('button', { name: 'Sign in' }).click();
+    await own.waitForURL(`${origin}/faculty/security`);
+    await uiExpect(own.getByText('You signed in with a temporary password.')).toBeVisible();
+    await uiExpect(own.getByLabel('New email')).toHaveCount(0);
+    await own.getByLabel('Temporary password', { exact: true }).fill(temporary);
+    await own.getByLabel('New password', { exact: true }).fill('chosen-in-browser');
+    await own.getByLabel('Confirm new password', { exact: true }).fill('chosen-in-browser');
+    await own.getByRole('button', { name: 'Change password' }).click();
+    await own
+      .getByRole('dialog', { name: 'Change your password?' })
+      .getByRole('button', { name: 'Change password', exact: true })
+      .click();
+    await uiExpect(own.getByText('Your password was changed.')).toBeVisible();
+    await uiExpect(own.getByLabel('New email')).toBeVisible();
+    await own.getByRole('link', { name: 'My profile' }).click();
+    await uiExpect(own.getByRole('button', { name: 'Submit & publish' })).toBeVisible();
+    admin.assertNoPageErrors();
+    faculty.assertNoPageErrors();
+    console.log(
+      'PASS Playwright password reset: confirm, show once, forced change, and return to the profile',
+    );
+  } finally {
+    await admin.browser.close();
+    await faculty.browser.close();
+  }
+}

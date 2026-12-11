@@ -14,8 +14,11 @@ const plainText = (maximum: number) =>
 export function isValidImageUrl(value: string) {
   if (!value) return true;
   if (
-    /^\/api\/local-media\/(?:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?:\.(?:jpg|png|webp))?|[a-z0-9][a-z0-9-]{0,79}\.(?:jpg|png|webp))$/i.test(value)
-  ) return true;
+    /^\/api\/local-media\/(?:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?:\.(?:jpg|png|webp))?|[a-z0-9][a-z0-9-]{0,79}\.(?:jpg|png|webp))$/i.test(
+      value,
+    )
+  )
+    return true;
   if (/^\/assets\/[a-zA-Z0-9_/-]+\.(png|jpe?g|webp|svg)$/i.test(value) && !value.includes('..')) return true;
   try {
     const url = new URL(value);
@@ -62,6 +65,9 @@ export const facultySchema = z
 export const versionSchema = z.object({ version: z.number().int().positive() }).strict();
 export const visibilitySchema = versionSchema.extend({ visible: z.boolean() }).strict();
 export const recordIdSchema = z.uuid();
+export const passwordResetSchema = z
+  .object({ currentPassword: z.string().min(1).max(MAX_PASSWORD_LENGTH) })
+  .strict();
 
 export const facultyLoginSchema = z
   .object({

@@ -82,12 +82,15 @@ export default function FacultyEditor({ profile, busy, error, onCancel, onSave }
     event.preventDefault();
     if (photoError) return;
     const data = Object.fromEntries(new FormData(event.currentTarget));
-    await onSave({
-      ...data,
-      ...(profile ? { displayOrder: Number(data.displayOrder) - 1 } : {}),
-      visible: data.visible === 'true',
-      ...(category === 'CORE' && createLogin && !profile?.loginEmail ? { login } : {}),
-    } as FacultySubmission, photoFile);
+    await onSave(
+      {
+        ...data,
+        ...(profile ? { displayOrder: Number(data.displayOrder) - 1 } : {}),
+        visible: data.visible === 'true',
+        ...(category === 'CORE' && createLogin && !profile?.loginEmail ? { login } : {}),
+      } as FacultySubmission,
+      photoFile,
+    );
   }
 
   return (
@@ -255,16 +258,26 @@ export default function FacultyEditor({ profile, busy, error, onCancel, onSave }
               onChange={(event) => {
                 const file = event.target.files?.[0] ?? null;
                 const validType = file && ['image/jpeg', 'image/png', 'image/webp'].includes(file.type);
-                setPhotoError(file && (!validType || !file.size || file.size > 8 * 1024 * 1024)
-                  ? 'Choose a JPEG, PNG, or WebP photo up to 8 MB.'
-                  : '');
-                setPhotoFile(file && validType && file.size > 0 && file.size <= 8 * 1024 * 1024 ? file : null);
+                setPhotoError(
+                  file && (!validType || !file.size || file.size > 8 * 1024 * 1024)
+                    ? 'Choose a JPEG, PNG, or WebP photo up to 8 MB.'
+                    : '',
+                );
+                setPhotoFile(
+                  file && validType && file.size > 0 && file.size <= 8 * 1024 * 1024 ? file : null,
+                );
               }}
             />
             <span className="text-xs font-normal text-stone-500">
-              {photoFile ? `${photoFile.name} will replace the URL when saved.` : 'JPEG, PNG, or WebP · maximum 8 MB.'}
+              {photoFile
+                ? `${photoFile.name} will replace the URL when saved.`
+                : 'JPEG, PNG, or WebP · maximum 8 MB.'}
             </span>
-            {photoError && <span role="alert" className="text-sm text-red-700">{photoError}</span>}
+            {photoError && (
+              <span role="alert" className="text-sm text-red-700">
+                {photoError}
+              </span>
+            )}
           </label>
           <label className="admin-label">
             Website URL
@@ -317,7 +330,8 @@ export default function FacultyEditor({ profile, busy, error, onCancel, onSave }
               <p className="mt-2 text-base [overflow-wrap:anywhere]">{profile.loginEmail}</p>
               <p className="mt-2 text-sm leading-6 text-stone-600">
                 This faculty member already has a login. They can change their login email or password on the
-                Account security page. Login access is available only while their category is Core Faculty.
+                Account security page. If they forget the password, use Reset password in the People list.
+                Login access is available only while their category is Core Faculty.
               </p>
             </div>
           ) : category === 'CORE' ? (

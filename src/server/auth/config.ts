@@ -1,5 +1,6 @@
 import 'server-only';
 import { betterAuth } from 'better-auth';
+import { APIError } from 'better-auth/api';
 import { MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '@/config/password-policy';
 import { getDatabase } from '@/server/database/client';
 import { getEnvironment } from '@/server/env';
@@ -9,6 +10,7 @@ import { credentialAdapter } from './credential-adapter';
 import { createAuthStorage } from './redis-storage';
 import { SESSION_SECONDS } from './policy';
 import { canSignIn } from './permissions';
+import { TEMPORARY_PASSWORD_EXPIRED } from './temporary-password';
 
 function createAuth() {
   const environment = getEnvironment();
@@ -35,6 +37,11 @@ function createAuth() {
         role: { type: 'string', defaultValue: 'CORE_FACULTY', input: false },
       },
     },
+    account: {
+      additionalFields: {
+        temporaryPasswordExpiresAt: { type: 'date', input: false, required: false, returned: false },
+      },
+    },
     session: {
       storeSessionInDatabase: false,
       expiresIn: SESSION_SECONDS,
@@ -54,14 +61,31 @@ function createAuth() {
     },
     rateLimit: { enabled: false },
     databaseHooks: {
+      account: {
+        update: {
+          // A password the person chose replaces the temporary one in the same database write.
+          async before(account) {
+            return { data: account.password ? { ...account, temporaryPasswordExpiresAt: null } : account };
+          },
+        },
+      },
       session: {
         create: {
-          async before(session) {
+          async before(session, context) {
             const user = await database.user.findUnique({
               where: { id: session.userId },
-              include: { facultyProfile: { select: { category: true } } },
+              include: {
+                facultyProfile: { select: { category: true } },
+                accounts: { select: { temporaryPasswordExpiresAt: true } },
+              },
             });
             if (!user || !canSignIn(user.role, user.facultyProfile?.category)) return false;
+            // Changing a password also creates a session, and must still work just after the expiry.
+            const expired = user.accounts.some(
+              ({ temporaryPasswordExpiresAt: expiry }) => expiry !== null && expiry <= new Date(),
+            );
+            if (expired && context?.path === '/sign-in/email')
+              throw new APIError('FORBIDDEN', { code: TEMPORARY_PASSWORD_EXPIRED });
             return {
               data: {
                 ...session,

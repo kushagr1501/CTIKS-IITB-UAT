@@ -12,6 +12,8 @@ export type Actor = {
   name: string;
   role: string;
   sessionId: string;
+  /** True until the person replaces a temporary password set by an administrator. */
+  mustChangePassword: boolean;
 };
 
 export function assertPermission(actor: Actor, permission: Permission) {
@@ -26,7 +28,10 @@ export async function requireActor(requestHeaders: Headers, permission?: Permiss
   // Redis contains a login snapshot; permissions always use the current Neon user.
   const user = await database.user.findUnique({
     where: { id: result.session.userId },
-    include: { facultyProfile: { select: { category: true } } },
+    include: {
+      facultyProfile: { select: { category: true } },
+      accounts: { select: { temporaryPasswordExpiresAt: true } },
+    },
   });
   if (!user) throw new HttpError(401, 'Please log in to continue.');
   const actor: Actor = {
@@ -35,10 +40,14 @@ export async function requireActor(requestHeaders: Headers, permission?: Permiss
     name: user.name,
     role: user.role,
     sessionId: result.session.id,
+    mustChangePassword: user.accounts.some((account) => account.temporaryPasswordExpiresAt !== null),
   };
   if (permission) assertPermission(actor, permission);
   if (!canSignIn(user.role, user.facultyProfile?.category))
     throw new HttpError(401, 'This account no longer has access. Please contact the administrator.');
+  // Callers without a permission are the password and sign-out routes, and pages that redirect.
+  if (permission && actor.mustChangePassword)
+    throw new HttpError(403, 'Choose a new password on the Account security page before continuing.');
   const valid = await redisOperation('touch session', () =>
     touchSession(getRedis(), redisPrefix(), result.session.token, result.session.expiresAt),
   );
