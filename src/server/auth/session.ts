@@ -21,6 +21,20 @@ export function assertPermission(actor: Actor, permission: Permission) {
     throw new HttpError(403, 'You do not have permission for this operation.');
 }
 
+/**
+ * The signed-in person's role, or null. For display only: it never extends the session
+ * (unlike requireActor), so browsing public pages does not keep someone signed in.
+ */
+export async function readSignedInRole(requestHeaders: Headers): Promise<string | null> {
+  const result = await getAuth().api.getSession({ headers: requestHeaders });
+  if (!result) return null;
+  const user = await getDatabase().user.findUnique({
+    where: { id: result.session.userId },
+    select: { role: true, facultyProfile: { select: { category: true } } },
+  });
+  return user && canSignIn(user.role, user.facultyProfile?.category) ? user.role : null;
+}
+
 export async function requireActor(requestHeaders: Headers, permission?: Permission): Promise<Actor> {
   const result = await getAuth().api.getSession({ headers: requestHeaders });
   if (!result) throw new HttpError(401, 'Please log in to continue.');

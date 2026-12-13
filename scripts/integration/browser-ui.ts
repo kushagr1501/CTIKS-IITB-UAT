@@ -345,6 +345,11 @@ export async function checkPasswordResetUi(
   try {
     const { page } = admin;
     await page.goto(`${origin}/admin/people`, { waitUntil: 'networkidle' });
+    // Public pages are cached for everyone, so the footer learns who is signed in after loading.
+    const footerLink = (target: typeof page, label: string) =>
+      target.getByRole('contentinfo').getByRole('link', { name: label, exact: true });
+    await uiExpect(footerLink(page, 'Admin dashboard')).toHaveAttribute('href', '/admin');
+    await uiExpect(footerLink(page, 'Log In')).toHaveCount(0);
     await uiExpect(page.getByRole('button', { name: 'Reset password for No Login Faculty' })).toHaveCount(0);
     await page.getByRole('button', { name: `Reset password for ${name}` }).click();
     const confirm = page.getByRole('dialog', { name: 'Reset password?' });
@@ -362,6 +367,7 @@ export async function checkPasswordResetUi(
 
     const own = faculty.page;
     await own.goto(`${origin}/login`, { waitUntil: 'networkidle' });
+    await uiExpect(footerLink(own, 'Log In')).toHaveAttribute('href', '/login');
     await own.getByLabel('Email').fill(email);
     await own.getByLabel('Password', { exact: true }).fill(temporary);
     await own.getByRole('button', { name: 'Sign in' }).click();
@@ -378,12 +384,20 @@ export async function checkPasswordResetUi(
       .click();
     await uiExpect(own.getByText('Your password was changed.')).toBeVisible();
     await uiExpect(own.getByLabel('New email')).toBeVisible();
-    await own.getByRole('link', { name: 'My profile' }).click();
+    await own.getByRole('banner').getByRole('link', { name: 'My profile' }).click();
     await uiExpect(own.getByRole('button', { name: 'Submit & publish' })).toBeVisible();
+    await own.goto(`${origin}/`, { waitUntil: 'networkidle' });
+    await uiExpect(footerLink(own, 'My profile')).toHaveAttribute('href', '/faculty');
+    await uiExpect(footerLink(own, 'Log In')).toHaveCount(0);
+    await own.goto(`${origin}/faculty`, { waitUntil: 'networkidle' });
+    await own.getByRole('button', { name: 'Sign out' }).click();
+    await own.waitForURL(`${origin}/login`);
+    await uiExpect(footerLink(own, 'Log In')).toBeVisible();
+    await uiExpect(footerLink(own, 'My profile')).toHaveCount(0);
     admin.assertNoPageErrors();
     faculty.assertNoPageErrors();
     console.log(
-      'PASS Playwright password reset: confirm, show once, forced change, and return to the profile',
+      'PASS Playwright password reset and footer account link: confirm, show once, forced change, sign out',
     );
   } finally {
     await admin.browser.close();

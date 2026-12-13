@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ASSETS } from '@/config/assets';
 import { FOOTER_COLUMNS, type FooterColumn } from '@/config/navigation';
+import AccountLink from './AccountLink';
 import styles from './Footer.module.css';
 
 function Column({ heading, links }: FooterColumn) {
@@ -13,7 +14,7 @@ function Column({ heading, links }: FooterColumn) {
       <ul className={styles.links}>
         {links.map((link) => (
           <li key={link.label}>
-            <Link href={link.href}>{link.label}</Link>
+            {link.account ? <AccountLink signedOut={link} /> : <Link href={link.href}>{link.label}</Link>}
           </li>
         ))}
       </ul>

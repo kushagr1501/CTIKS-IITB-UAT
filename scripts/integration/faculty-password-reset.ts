@@ -132,6 +132,13 @@ export async function checkFacultyPasswordReset(
     );
     assert.equal((await account()).temporaryPasswordExpiresAt, null);
     await expectStatus(await faculty.request('/api/faculty/profile'), 200, 'full access returns');
+    const accountLink = async (session: BrowserSession) =>
+      (await (await session.request('/api/account/session')).json()).account;
+    assert.deepEqual(await accountLink(faculty), { label: 'My profile', href: '/faculty' });
+    assert.deepEqual(await accountLink(admin), { label: 'Admin dashboard', href: '/admin' });
+    assert.equal(await accountLink(oldSession), null, 'an ended session gets the Log In link');
+    assert.equal(await accountLink(new BrowserSession(origin)), null);
+    console.log('PASS footer account link matches who is signed in');
     await expectStatus(
       await signIn(new BrowserSession(origin), temporary),
       401,

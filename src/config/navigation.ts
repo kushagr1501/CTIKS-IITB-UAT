@@ -2,6 +2,8 @@ export type NavigationLink = {
   label: string;
   href: string;
   children?: NavigationLink[];
+  /** Replaced by the signed-in person's own account link, when there is one. */
+  account?: true;
 };
 
 export type FooterColumn = {
@@ -50,6 +52,6 @@ export const FOOTER_COLUMNS: FooterColumn[] = [
   },
   {
     heading: 'Account',
-    links: [{ label: 'Log In', href: '/login' }],
+    links: [{ label: 'Log In', href: '/login', account: true }],
   },
 ];
