@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef } from 'react';
-import { formatAuditTime, presentAuditEvent } from '../audit-presentation';
+import { auditEventTime, formatAuditTime, presentAuditEvent } from '../audit-presentation';
 import type { AuditRecord } from '../types';
 import AuditEventDetails from './AuditEventDetails';
 import AuditActorEmail from './AuditActorEmail';
@@ -78,7 +78,7 @@ export default function AuditEventDialog({ event, onClose }: { event: AuditRecor
             <div>
               <dt className="text-sm font-medium text-stone-600">Date &amp; time (IST)</dt>
               <dd className="mt-2 text-base font-semibold text-stone-900">
-                <time dateTime={event.createdAt}>{formatAuditTime(event.createdAt)}</time>
+                <time dateTime={auditEventTime(event)}>{formatAuditTime(auditEventTime(event))}</time>
               </dd>
             </div>
           </dl>

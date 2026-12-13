@@ -1,4 +1,4 @@
-import { formatAuditTime, presentAuditEvent } from '../audit-presentation';
+import { auditEventTime, formatAuditTime, presentAuditEvent } from '../audit-presentation';
 import type { AuditRecord } from '../types';
 import AuditActorEmail from './AuditActorEmail';
 
@@ -20,7 +20,7 @@ export default function AuditLogRow({
 
   return (
     <tr className="border-b border-stone-100 align-top">
-      <td className="whitespace-nowrap p-3">{formatAuditTime(event.createdAt)}</td>
+      <td className="whitespace-nowrap p-3">{formatAuditTime(auditEventTime(event))}</td>
       <td className="p-3 [overflow-wrap:anywhere]">
         <p>{event.actorName ?? 'Unverified attempt / system'}</p>
         <AuditActorEmail event={event} />

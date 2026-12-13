@@ -91,6 +91,17 @@ export function formatAuditTime(value: string) {
   }).format(date);
 }
 
+/**
+ * When the event happened. Expired sessions recorded before 13 Dec 2026 were dated by when the
+ * expiry was noticed (often days later); their real end time is in `details.expiredAt`.
+ */
+export function auditEventTime(event: Pick<AuditRecord, 'action' | 'createdAt' | 'details'>) {
+  const expiredAt = event.action === 'SESSION_EXPIRED' ? record(event.details)?.expiredAt : undefined;
+  return typeof expiredAt === 'string' && !Number.isNaN(new Date(expiredAt).getTime())
+    ? expiredAt
+    : event.createdAt;
+}
+
 function record(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)

@@ -12,10 +12,18 @@ export type AuditInput = {
   after?: Prisma.InputJsonValue;
   details?: Prisma.InputJsonValue;
   deduplicationKey?: string;
+  /** When the event happened, if it is recorded later. Defaults to now. */
+  occurredAt?: Date;
 };
 
-export function auditData({ actor, ...event }: AuditInput) {
-  return { ...event, actorId: actor?.id, actorEmail: actor?.email, actorName: actor?.name };
+export function auditData({ actor, occurredAt, ...event }: AuditInput) {
+  return {
+    ...event,
+    actorId: actor?.id,
+    actorEmail: actor?.email,
+    actorName: actor?.name,
+    ...(occurredAt ? { createdAt: occurredAt } : {}),
+  };
 }
 
 export async function writeAudit(event: AuditInput) {

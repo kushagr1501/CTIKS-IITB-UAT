@@ -338,7 +338,16 @@ try {
     200,
     'expired Redis session is recorded in Neon',
   );
-  assert.ok(await database.auditEvent.findFirst({ where: { action: 'SESSION_EXPIRED' } }));
+  // Expiry is noticed only when the log is read, but the entry is dated by when access ended,
+  // so it sorts before the sign-in that followed it.
+  const expiry = await database.auditEvent.findFirstOrThrow({ where: { action: 'SESSION_EXPIRED' } });
+  const relogin = await database.auditEvent.findFirstOrThrow({
+    where: { action: 'LOGIN_SUCCESS' },
+    orderBy: { createdAt: 'desc' },
+  });
+  assert.equal(expiry.createdAt.toISOString(), (expiry.details as { expiredAt: string }).expiredAt);
+  assert.ok(expiry.createdAt < relogin.createdAt, 'expired session is dated before the next sign-in');
+  console.log('PASS expired session is dated by when access ended');
   const absoluteSession = await latestSession();
   absoluteSession.value.session.expiresAt = new Date(Date.now() - 1000).toISOString();
   await storage.set(absoluteSession.token, JSON.stringify(absoluteSession.value));

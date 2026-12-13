@@ -5,6 +5,7 @@ import { assertPermission, type Actor } from '@/server/auth/session';
 import { getRedis, redisPrefix, redisOperation } from '@/server/redis/client';
 import { pendingSessionExpiries, acknowledgeSessionExpiry } from '@/server/auth/redis-storage';
 import { HttpError } from '@/server/http/errors';
+import { auditEventTime } from '@/features/admin/audit-presentation';
 import { writeAudit } from './write';
 import { toCsv } from './csv';
 
@@ -54,20 +55,27 @@ function filtersFrom(search: URLSearchParams) {
 }
 
 async function recordExpiredSessions() {
-  const expired = await redisOperation('read session expiries', () => pendingSessionExpiries(getRedis(), redisPrefix()));
+  const expired = await redisOperation('read session expiries', () =>
+    pendingSessionExpiries(getRedis(), redisPrefix()),
+  );
   for (const { id, raw, record } of expired) {
+    // Expiry is noticed only when the log is read, so date the entry by when access actually ended.
+    const expiredAt = new Date(record.deadline);
     await writeAudit({
       actor: record.actor,
       action: 'SESSION_EXPIRED',
+      occurredAt: expiredAt,
       deduplicationKey: `expired:${id}`,
       details: {
         detectedAt: new Date().toISOString(),
         lastActivityAt: record.lastActivityAt,
-        expiredAt: new Date(record.deadline).toISOString(),
+        expiredAt: expiredAt.toISOString(),
       },
     });
     // A failed Neon write leaves this queued; retries cannot duplicate its event.
-    await redisOperation('acknowledge session expiry', () => acknowledgeSessionExpiry(getRedis(), redisPrefix(), id, raw));
+    await redisOperation('acknowledge session expiry', () =>
+      acknowledgeSessionExpiry(getRedis(), redisPrefix(), id, raw),
+    );
   }
 }
 
@@ -122,7 +130,7 @@ export async function exportAuditEvents(actor: Actor, search: URLSearchParams) {
       'What changed',
     ],
     ...events.map((event) => [
-      event.createdAt.toISOString(),
+      new Date(auditEventTime({ ...event, createdAt: event.createdAt.toISOString() })).toISOString(),
       event.actorEmail,
       event.actorName,
       event.action,
