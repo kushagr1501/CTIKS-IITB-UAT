@@ -1,4 +1,5 @@
-export const PHD_BROCHURE = 'https://ctiks.iitb.ac.in/wp-content/uploads/2026/03/CTIKS_phd_brochure_data.pdf';
+export const PHD_BROCHURE =
+  'https://acad.iitb.ac.in/sites/default/files/Ph.D.%20%20Brochure%202026-27FIN%20UPDATED_0.pdf';
 export const PHD_ADMISSIONS = 'https://acad.iitb.ac.in/admissions/research';
 
 export const PHD_HIGHLIGHTS = [
