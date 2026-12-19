@@ -56,8 +56,10 @@ control. Keep the template columns in their order. The publication Type header i
 Conference paper, Book, Book chapter, and Research monograph. A simple `Type` header is also accepted.
 
 The importer checks quoting, column order/count, types, years, URLs, and entry limits. A preview names the
-file and checked entries. Confirmation appends them; cancellation or an invalid file leaves existing rows
-intact. Existing entries are not replaced automatically. Blank publication Type defaults to Journal article. A
+file and checked entries. When entries already exist, the preview asks whether to replace them with the file
+(the default) or keep them and add the new rows. Rows with the same title and year as an existing or earlier
+row are skipped. Cancellation or an invalid file leaves existing rows intact, and Remove all clears a list
+from the draft after confirmation. Blank publication Type defaults to Journal article. A
 CSV file is limited to 5 MB; resulting collections permit 500 publications or 100 patents, including existing
 rows. Quoted commas and line breaks are supported.
 
@@ -73,7 +75,10 @@ unconditional file deletion: a file may still be referenced by a saved draft or 
 Development media is not a production storage service, and a private draft does not make a linked public file
 URL private.
 
-Public publication/patent entries show attachment actions when a URL is present. Empty academic sections are
+Public publications are listed newest first under type tabs with counts. Each entry shows the title (linked to
+the DOI or URL), authors with the profile owner's surname in bold, and the venue in italics, with DOI, PDF or
+Publisher links. The full citation appears only when authors and venue are both blank. Public patent entries
+show attachment actions when a URL is present. Empty academic sections are
 omitted from the public profile. Student rows distinguish Current and Graduated status; directory categories
 such as Doctoral Students are a separate People-directory concept.
 

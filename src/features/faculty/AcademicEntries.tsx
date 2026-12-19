@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import AcademicEntryFields, { type EntryField, type EntryValue } from './AcademicEntryFields';
 import AcademicEntryDialog, { type AcademicCollection } from './AcademicEntryDialog';
-import AcademicCsvImport from './AcademicCsvImport';
+import AcademicCsvImport, { type ImportedEntry } from './AcademicCsvImport';
 export type { EntryField } from './AcademicEntryFields';
 
 function Entry<T extends Record<string, EntryValue>>({
@@ -92,10 +92,24 @@ export default function AcademicEntries<T extends Record<string, EntryValue>>({
           {(name === 'publications' || name === 'patents') && (
             <AcademicCsvImport
               collection={name}
-              currentCount={rows.length}
+              existing={rows as unknown as ImportedEntry[]}
               limit={limit}
-              onImport={(entries) => onChange([...rows, ...entries] as unknown as T[])}
+              onImport={(entries) => onChange(entries as unknown as T[])}
             />
+          )}
+          {(name === 'publications' || name === 'patents') && rows.length > 0 && (
+            <button
+              type="button"
+              className="admin-secondary min-h-9 !px-3 !py-2 text-sm"
+              onClick={() => {
+                if (
+                  window.confirm(`Remove all ${rows.length} ${label.toLowerCase()} entries from this draft?`)
+                )
+                  onChange([]);
+              }}
+            >
+              Remove all
+            </button>
           )}
           <button
             type="button"

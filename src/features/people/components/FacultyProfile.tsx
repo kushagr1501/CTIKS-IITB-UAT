@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import type { getPublicCoreFacultyProfile } from '@/server/faculty/public';
+import type { PublicationTypeCounts, getPublicCoreFacultyProfile } from '@/server/faculty/public';
+import { doiHref, splitOwnerName } from '../publication-format';
 import FacultyPortrait from './FacultyPortrait';
 import styles from './FacultyProfile.module.css';
 import {
@@ -14,7 +15,13 @@ type Profile = NonNullable<Awaited<ReturnType<typeof getPublicCoreFacultyProfile
 type Student = Profile['revisions'][number]['students'][number];
 type Publication = Profile['revisions'][number]['publications'][number];
 type Patent = Profile['revisions'][number]['patents'][number];
-type CollectionTotals = { publications: number; patents: number; graduated: number; current: number };
+type CollectionTotals = {
+  publications: number;
+  patents: number;
+  graduated: number;
+  current: number;
+  publicationTypes: PublicationTypeCounts;
+};
 
 export const publicationTypes = {
   JOURNAL_ARTICLE: 'Journal articles',
@@ -124,29 +131,107 @@ function AcademicEntry({
   );
 }
 
-export function PublicationEntry({ item }: { item: Publication }) {
-  const pdfHref = item.url && isPdfLink(item.url) ? safeLink(item.url) : undefined;
+function PublicationEntry({ item, owner, showYear }: { item: Publication; owner: string; showYear: boolean }) {
+  const doi = item.doi ? doiHref(item.doi) : '';
+  const url = item.url ? safeLink(item.url) : undefined;
+  const isPdf = Boolean(url && isPdfLink(item.url));
+  const titleHref = doi || url;
+  const links: { label: string; href: string }[] = [];
+  if (doi) links.push({ label: 'DOI', href: doi });
+  if (url) links.push({ label: isPdf ? 'PDF' : 'Publisher', href: url });
   return (
-    <AcademicEntry
-      title={item.title}
-      detail={[item.authors, item.venue].filter(Boolean).join(' · ')}
-      period={item.year?.toString()}
-      action={pdfHref ? <PdfAction href={pdfHref} title={item.title} /> : undefined}
-    >
-      {item.citation && <p className={styles.prose}>{item.citation}</p>}
-      {(item.doi || (item.url && !pdfHref)) && (
-        <div className={styles.entryLinks}>
-          {item.doi && (
-            <ExternalLink
-              url={`https://doi.org/${encodeURIComponent(item.doi.replace(/^https?:\/\/doi\.org\//i, ''))}`}
-            >
-              DOI: {item.doi.replace(/^https?:\/\/doi\.org\//i, '')}
-            </ExternalLink>
+    <li className={styles.publication}>
+      <span className={styles.publicationYear}>
+        {showYear ? item.year : item.year && <span className="sr-only">{item.year}</span>}
+      </span>
+      <div className={styles.publicationBody}>
+        <h3>
+          {titleHref ? (
+            <a href={titleHref} target="_blank" rel="noopener noreferrer">
+              {item.title}
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          ) : (
+            item.title
           )}
-          {item.url && !pdfHref && <ExternalLink url={item.url}>View publication</ExternalLink>}
+        </h3>
+        {item.authors && (
+          <p>
+            {splitOwnerName(item.authors, owner).map((part, index) =>
+              part.owner ? <strong key={index}>{part.text}</strong> : part.text,
+            )}
+          </p>
+        )}
+        {item.venue && (
+          <p>
+            <cite>{item.venue}</cite>
+          </p>
+        )}
+        {!item.authors && !item.venue && item.citation && <p>{item.citation}</p>}
+      </div>
+      {links.length > 0 && (
+        <div className={styles.publicationLinks}>
+          {links.map((link) => (
+            <a key={link.label} href={link.href} target="_blank" rel="noopener noreferrer">
+              {link.label}
+              <span className="sr-only"> for {item.title} (opens in a new tab)</span>
+            </a>
+          ))}
         </div>
       )}
-    </AcademicEntry>
+    </li>
+  );
+}
+
+export function PublicationList({ items, owner }: { items: Publication[]; owner: string }) {
+  return (
+    <ol className={styles.publications}>
+      {items.map((item, index) => (
+        <PublicationEntry
+          key={item.id}
+          item={item}
+          owner={owner}
+          showYear={item.year !== null && item.year !== items[index - 1]?.year}
+        />
+      ))}
+    </ol>
+  );
+}
+
+export function PublicationTabs({
+  base,
+  counts,
+  selected,
+  year,
+  current = true,
+}: {
+  base: string;
+  counts: PublicationTypeCounts;
+  selected?: keyof typeof publicationTypes;
+  year?: number;
+  current?: boolean;
+}) {
+  const types = (Object.keys(publicationTypes) as (keyof typeof publicationTypes)[]).filter((type) => counts[type]);
+  const total = types.reduce((sum, type) => sum + (counts[type] ?? 0), 0);
+  const href = (type?: string) => {
+    const query = new URLSearchParams({ ...(type ? { type } : {}), ...(year ? { year: String(year) } : {}) });
+    return query.size ? `${base}?${query}` : base;
+  };
+  return (
+    <nav className={styles.publicationTabs} aria-label="Publication types">
+      {[{ type: undefined, label: 'All', count: total }, ...types.map((type) => ({
+        type, label: publicationTypes[type], count: counts[type] ?? 0,
+      }))].map(({ type, label, count }) => (
+        <Link
+          key={label}
+          href={href(type)}
+          data-active={selected === type || undefined}
+          aria-current={current && selected === type ? 'page' : undefined}
+        >
+          {label} <span>{count}</span>
+        </Link>
+      ))}
+    </nav>
   );
 }
 
@@ -208,6 +293,20 @@ export function StudentCard({ student }: { student: Student }) {
         </div>
       </div>
     </li>
+  );
+}
+
+function ViewAll({ href, label, shown, total }: { href: string; label: string; shown: number; total: number }) {
+  return (
+    <div className={styles.viewAll}>
+      <span>
+        Showing {shown} of {total}
+      </span>
+      <Link href={href} target="_blank" rel="noopener noreferrer">
+        View all {label}
+        <span className="sr-only"> (opens in a new tab)</span>
+      </Link>
+    </div>
   );
 }
 
@@ -313,13 +412,21 @@ export default function FacultyProfile({ profile, totals }: { profile: Profile; 
       title: 'Publications',
       content: (
         <>
-          <ul>
-            {academic.publications.slice(0, 6).map((item) => <PublicationEntry key={item.id} item={item} />)}
-          </ul>
+          {totals && (
+            <PublicationTabs
+              base={`/people/${profile.slug}/publications`}
+              counts={totals.publicationTypes}
+              current={false}
+            />
+          )}
+          <PublicationList items={academic.publications.slice(0, 6)} owner={profile.name} />
           {totals && totals.publications > academic.publications.length && (
-            <Link className={styles.viewCollection} href={`/people/${profile.slug}/publications`} target="_blank" rel="noopener noreferrer">
-              View all {totals.publications} publications <span aria-hidden="true">→</span>
-            </Link>
+            <ViewAll
+              href={`/people/${profile.slug}/publications`}
+              label="publications"
+              shown={academic.publications.length}
+              total={totals.publications}
+            />
           )}
         </>
       ),
@@ -332,9 +439,12 @@ export default function FacultyProfile({ profile, totals }: { profile: Profile; 
         <>
           <ul>{academic.patents.slice(0, 6).map((item) => <PatentEntry key={item.id} item={item} />)}</ul>
           {totals && totals.patents > academic.patents.length && (
-            <Link className={styles.viewCollection} href={`/people/${profile.slug}/patents`} target="_blank" rel="noopener noreferrer">
-              View all {totals.patents} patents <span aria-hidden="true">→</span>
-            </Link>
+            <ViewAll
+              href={`/people/${profile.slug}/patents`}
+              label="patents"
+              shown={academic.patents.length}
+              total={totals.patents}
+            />
           )}
         </>
       ),
@@ -352,15 +462,12 @@ export default function FacultyProfile({ profile, totals }: { profile: Profile; 
                 {students.slice(0, 6).map((item) => <StudentCard key={item.id} student={item} />)}
               </ul>
               {totals && totals[status === 'CURRENT' ? 'current' : 'graduated'] > students.length && (
-                <Link
-                  className={styles.viewCollection}
+                <ViewAll
                   href={`/people/${profile.slug}/students?status=${status === 'CURRENT' ? 'current' : 'graduated'}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  View all {totals[status === 'CURRENT' ? 'current' : 'graduated']}{' '}
-                  {status === 'CURRENT' ? 'current' : 'graduated'} students <span aria-hidden="true">→</span>
-                </Link>
+                  label={`${status === 'CURRENT' ? 'current' : 'graduated'} students`}
+                  shown={students.length}
+                  total={totals[status === 'CURRENT' ? 'current' : 'graduated']}
+                />
               )}
             </>
           ),

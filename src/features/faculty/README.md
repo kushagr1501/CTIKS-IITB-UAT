@@ -20,8 +20,8 @@ Tool terms: [glossary](../../../docs/GLOSSARY.md).
 
 ## Connections and gotchas
 
-Keep the 1.5-second debounce, version counters, and private-draft semantics intact. CSV appends rows only
-after confirmation. Media upload is development-only; PDF uploads are currently restricted to the
+Keep the 1.5-second debounce, version counters, and private-draft semantics intact. CSV import replaces or
+adds rows only after confirmation, skipping same-title, same-year duplicates. Media upload is development-only; PDF uploads are currently restricted to the
 Vijayaraghavan M. Chariar profile.
 
 These notes describe code responsibility. Ask your mentor for the human reviewer assigned to this area; the

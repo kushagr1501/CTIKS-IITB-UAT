@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
+import { mergeImport, type ImportMode } from './import-merge';
 import { academicContentSchema, type AcademicContent } from './profile-schema';
 
 type ImportableCollection = 'publications' | 'patents';
 type Publication = AcademicContent['publications'][number];
 type Patent = AcademicContent['patents'][number];
-type ImportedEntry = Publication | Patent;
+export type ImportedEntry = Publication | Patent;
 type CsvColumn = { header: string; key: string };
 
 const columns: Record<ImportableCollection, CsvColumn[]> = {
@@ -187,16 +188,17 @@ function csvRowsToEntries(collection: ImportableCollection, rows: string[][]): I
 
 export default function AcademicCsvImport({
   collection,
-  currentCount,
+  existing,
   limit,
   onImport,
 }: {
   collection: ImportableCollection;
-  currentCount: number;
+  existing: ImportedEntry[];
   limit: number;
-  onImport: (entries: ImportedEntry[]) => void;
+  onImport: (rows: ImportedEntry[]) => void;
 }) {
   const [preview, setPreview] = useState<{ fileName: string; entries: ImportedEntry[] } | null>(null);
+  const [mode, setMode] = useState<ImportMode>('replace');
   const [error, setError] = useState('');
   const [reading, setReading] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -229,9 +231,10 @@ export default function AcademicCsvImport({
       const csvRows = parseCsv(await file.text());
       if (!csvRows.length) throw new Error('The CSV is empty. Download the template and add your entries below its header row.');
       const entries = csvRowsToEntries(collection, csvRows);
-      if (currentCount + entries.length > limit) {
-        throw new Error(`This import would exceed the ${limit}-entry limit. There is space for ${Math.max(0, limit - currentCount)} more.`);
+      if (entries.length > limit) {
+        throw new Error(`This CSV has more than the ${limit}-entry limit. Split it into smaller files.`);
       }
+      setMode('replace');
       setPreview({ fileName: file.name, entries });
       setDialogOpen(true);
     } catch (cause) {
@@ -242,14 +245,32 @@ export default function AcademicCsvImport({
     }
   }
 
-  function addEntries() {
-    if (!preview) return;
-    if (currentCount + preview.entries.length > limit) {
-      setPreview(null);
-      setError(`There is no longer enough space for this import. The ${label} limit is ${limit}.`);
-      return;
+  const effectiveMode: ImportMode = existing.length ? mode : 'add';
+  const results = preview && {
+    replace: mergeImport(existing, preview.entries, 'replace'),
+    add: mergeImport(existing, preview.entries, 'add'),
+  };
+  const result = results?.[effectiveMode] ?? null;
+  const overLimit = Boolean(result && result.rows.length > limit);
+  const skippedText = (count: number) => `${count} duplicate${count === 1 ? '' : 's'} skipped`;
+  const entries = (count: number) => `${count} ${count === 1 ? 'entry' : 'entries'}`;
+  function optionHint(option: ImportMode, outcome: ReturnType<typeof mergeImport>, incoming: number) {
+    if (option === 'replace') {
+      const repeats = outcome.skipped ? ` Repeated titles in the file are skipped (${outcome.skipped}).` : '';
+      return `Your profile will list exactly the ${entries(outcome.rows.length)} in this file.${repeats}`;
     }
-    onImport(preview.entries);
+    if (!outcome.added) {
+      return incoming === 1
+        ? 'This title is already listed, so nothing new would be added.'
+        : `All ${incoming} titles are already listed, so nothing new would be added.`;
+    }
+    const known = outcome.skipped ? ` ${entries(outcome.skipped)} already listed will be skipped.` : '';
+    return `${entries(outcome.added)} will be added, ${outcome.rows.length} in total.${known}`;
+  }
+
+  function importEntries() {
+    if (!result || overLimit || !result.added) return;
+    onImport(result.rows);
     dialogRef.current?.close();
   }
 
@@ -286,37 +307,140 @@ export default function AcademicCsvImport({
           setDialogOpen(false);
           setPreview(null);
         }}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}
         className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-xl border border-[#e4cbb1] bg-white p-0 text-stone-800 shadow-2xl backdrop:bg-stone-900/50"
       >
-        <div className="p-5 sm:p-7">
+        <div className="relative p-5 sm:p-7">
+          <button
+            type="button"
+            aria-label="Close dialog"
+            className="absolute right-3 top-3 grid size-9 place-items-center rounded-full text-stone-500 hover:bg-stone-100 hover:text-stone-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#c28b28] sm:right-4 sm:top-4"
+            onClick={() => dialogRef.current?.close()}
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
+          </button>
           <h3 id={dialogTitleId} className="font-display text-2xl text-ctiks-maroon">
-            Import {label} from CSV
+            Import {label}
           </h3>
           {error ? (
             <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm leading-6 text-red-800">
               {error}
             </p>
-          ) : preview ? (
+          ) : preview && results && result ? (
             <>
-              <p className="mt-4 text-sm leading-6">
-                {preview.entries.length} {label} checked in <span className="break-all font-medium">{preview.fileName}</span>.
-                {' '}Existing entries will stay in place; these will be added after them.
+              <p className="mt-1 text-sm text-stone-600">
+                {existing.length
+                  ? `Choose what happens to the ${existing.length} ${label} already on your profile.`
+                  : 'Check the file, then import it.'}
               </p>
-              <ul className="mt-3 list-inside list-disc space-y-1 text-sm">
-                {preview.entries.slice(0, 3).map((entry, index) => (
-                  <li key={`${entry.title}-${index}`} className="truncate">{entry.title}</li>
-                ))}
-                {preview.entries.length > 3 && <li>And {preview.entries.length - 3} more</li>}
-              </ul>
+              <div className="mt-5 flex items-center gap-3 rounded-lg border border-[#eadcc4] bg-[#fbf6ee] p-3">
+                <svg aria-hidden="true" viewBox="0 0 24 24" className="size-9 shrink-0 rounded-md border border-[#eadcc4] bg-white p-1.5 text-ctiks-maroon" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4" />
+                </svg>
+                <div className="min-w-0 flex-1">
+                  <p className="break-all text-sm font-semibold">{preview.fileName}</p>
+                  <p className="text-sm text-stone-600">
+                    {preview.entries.length} {label} read · no errors
+                  </p>
+                </div>
+                <label className="shrink-0 cursor-pointer text-sm font-semibold text-ctiks-maroon hover:underline focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#c28b28]">
+                  Change file
+                  <input
+                    type="file"
+                    accept=".csv,text/csv"
+                    className="sr-only"
+                    onChange={(event) => {
+                      void selectFile(event.currentTarget.files?.[0]);
+                      event.currentTarget.value = '';
+                    }}
+                  />
+                </label>
+              </div>
+              {existing.length > 0 && (
+                <fieldset className="mt-4 overflow-hidden rounded-lg border border-[#eadcc4]">
+                  <legend className="sr-only">Import mode</legend>
+                  {(['replace', 'add'] as const).map((option) => {
+                    const outcome = results[option];
+                    return (
+                      <label
+                        key={option}
+                        className="flex cursor-pointer gap-3 border-[#eadcc4] px-4 py-3.5 [&+&]:border-t has-[:checked]:bg-[#fdf5f3] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-[#c28b28]"
+                      >
+                        <input
+                          type="radio"
+                          name="import-mode"
+                          className="mt-1 size-4 shrink-0 accent-[#8c1818]"
+                          checked={mode === option}
+                          onChange={() => setMode(option)}
+                        />
+                        <span>
+                          <span className="block font-semibold">
+                            {option === 'replace'
+                              ? `Replace the current ${existing.length} ${label}`
+                              : `Keep the current ${existing.length} and add new ones`}
+                          </span>
+                          <span className="mt-0.5 block text-sm leading-6 text-stone-600">
+                            {optionHint(option, outcome, preview.entries.length)}
+                          </span>
+                          {outcome.rows.length > limit && (
+                            <span className="block text-sm text-red-700">
+                              That would make {outcome.rows.length}, over the {limit} limit.
+                            </span>
+                          )}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </fieldset>
+              )}
+              {!existing.length && result.skipped > 0 && (
+                <p className="mt-3 text-sm text-stone-600">{skippedText(result.skipped)}.</p>
+              )}
+              {overLimit && (
+                <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm leading-6 text-red-800">
+                  This would make {result.rows.length} {label}. The limit is {limit}. Choose Replace, or import a smaller file.
+                </p>
+              )}
+              <div className="mt-4 overflow-hidden rounded-lg border border-[#eadcc4] text-sm">
+                <p className="flex justify-between bg-[#fbf6ee] px-3.5 py-2.5 text-xs font-bold uppercase tracking-wider text-stone-600">
+                  <span>Preview</span>
+                  <span>
+                    First {Math.min(3, preview.entries.length)} of {preview.entries.length}
+                  </span>
+                </p>
+                <ul>
+                  {preview.entries.slice(0, 3).map((entry, index) => {
+                    const kind =
+                      'type' in entry
+                        ? entry.type.charAt(0) + entry.type.slice(1).toLowerCase().replaceAll('_', ' ')
+                        : entry.status;
+                    return (
+                      <li key={`${entry.title}-${index}`} className="flex items-center gap-3 border-t border-[#eadcc4] px-3.5 py-2.5">
+                        <span className="min-w-0 flex-1 truncate">{entry.title}</span>
+                        {kind && (
+                          <span className="max-w-40 shrink-0 truncate rounded-full bg-[#f3eadb] px-2 py-0.5 text-xs text-stone-600">
+                            {kind}
+                          </span>
+                        )}
+                        <span className="w-10 shrink-0 text-right text-stone-600">{entry.year ?? ''}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
             </>
           ) : null}
-          <div className="mt-6 flex flex-wrap justify-end gap-2">
+          <div className="mt-6 flex flex-wrap justify-end gap-2 border-t border-[#eadcc4] pt-5">
             <button type="button" className="admin-secondary" onClick={() => dialogRef.current?.close()}>
               {error ? 'Close' : 'Cancel'}
             </button>
-            {preview && !error && (
-              <button type="button" className="admin-primary" onClick={addEntries}>
-                Add {preview.entries.length} {label}
+            {result && !error && !overLimit && result.added > 0 && (
+              <button type="button" className="admin-primary" onClick={importEntries}>
+                {effectiveMode === 'replace' ? `Replace with ${result.added} ${label}` : `Add ${result.added} ${label}`}
               </button>
             )}
           </div>

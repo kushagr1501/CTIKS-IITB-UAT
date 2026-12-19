@@ -2,10 +2,11 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getDatabase } from '@/server/database/client';
-import { getPublicCoreCollectionContext } from '@/server/faculty/public';
+import { countPublicationTypes, getPublicCoreCollectionContext } from '@/server/faculty/public';
 import {
   PatentEntry,
-  PublicationEntry,
+  PublicationList,
+  PublicationTabs,
   StudentCard,
   publicationTypes,
 } from '@/features/people/components/FacultyProfile';
@@ -92,6 +93,8 @@ export default async function ProfileCollectionPage({ params, searchParams }: Pr
   const requested = requestedPage(search.page);
   let filters: Record<string, string> = {};
   let filterControls: React.ReactNode = null;
+  let tabs: React.ReactNode = null;
+  let summary = '';
   let list: React.ReactNode;
   let total: number;
   let page: number;
@@ -110,12 +113,17 @@ export default async function ProfileCollectionPage({ params, searchParams }: Pr
       orderBy: { year: 'desc' },
     });
     const year = years.some((item) => item.year === selectedYear) ? selectedYear : undefined;
+    const typeCounts = await countPublicationTypes(revisionId, year);
+    const allCounts = year ? await countPublicationTypes(revisionId) : typeCounts;
+    const works = Object.values(allCounts).reduce((sum, count) => sum + count, 0);
+    const yearList = years.flatMap((item) => (item.year === null ? [] : [item.year]));
+    summary = `${works.toLocaleString()} ${works === 1 ? 'publication' : 'publications'}`;
     const where = { revisionId, ...(type ? { type } : {}), ...(year ? { year } : {}) };
     total = await database.facultyPublication.count({ where });
     page = Math.min(requested, Math.max(1, Math.ceil(total / PAGE_SIZE)));
     const items = await database.facultyPublication.findMany({
       where,
-      orderBy,
+      orderBy: [{ year: { sort: 'desc', nulls: 'last' } }, ...orderBy],
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
       select: {
@@ -124,19 +132,12 @@ export default async function ProfileCollectionPage({ params, searchParams }: Pr
       },
     });
     filters = { ...(type ? { type } : {}), ...(year ? { year: String(year) } : {}) };
-    filterControls = <PublicationFilters
-      key={`${type ?? ''}:${year ?? ''}`}
-      base={base}
-      types={(Object.keys(publicationTypes) as (keyof typeof publicationTypes)[]).map((value) => ({
-        value, label: publicationTypes[value],
-      }))}
-      years={years.flatMap((item) => item.year === null ? [] : [item.year])}
-      selectedType={type ?? ''}
-      selectedYear={year?.toString() ?? ''}
-    />;
-    list = <ul>{items.map((item) => <PublicationEntry key={item.id} item={item} />)}</ul>;
+    filterControls = <PublicationFilters base={base} type={type ?? ''} years={yearList} selectedYear={year} />;
+    tabs = <PublicationTabs base={base} counts={typeCounts} selected={type} year={year} />;
+    list = <PublicationList items={items} owner={profile.name} />;
   } else if (collection === 'patents') {
     total = await database.facultyPatent.count({ where: { revisionId } });
+    summary = `${total.toLocaleString()} ${total === 1 ? 'patent' : 'patents'}`;
     page = Math.min(requested, Math.max(1, Math.ceil(total / PAGE_SIZE)));
     const items = await database.facultyPatent.findMany({
       where: { revisionId },
@@ -170,6 +171,7 @@ export default async function ProfileCollectionPage({ params, searchParams }: Pr
       },
     });
     filters = status ? { status } : {};
+    summary = `${total.toLocaleString()} ${status ? `${status} ` : ''}${total === 1 ? 'student' : 'students'}`;
     filterControls = (
       <nav className={styles.statusFilters} aria-label="Filter students">
         {([
@@ -188,18 +190,20 @@ export default async function ProfileCollectionPage({ params, searchParams }: Pr
       <div className={profileStyles.content}>
         <div className={profileStyles.shell}>
           <Link href={`/people/${profile.slug}#${collection === 'students' ? (filters.status === 'graduated' ? 'graduated-students' : 'current-students') : collection}`}
-            className={styles.back}>← Back to {profile.name}&apos;s profile</Link>
+            className={styles.back}>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></svg>
+            Back to profile
+          </Link>
           <header className={styles.heading}>
-            <div className={styles.headingCopy}>
-              <p className={styles.kicker}>Faculty profile</p>
-              <h1>{title}</h1>
-              <p>{profile.name}</p>
-            </div>
-            {collection === 'publications' && filterControls}
+            <p className={styles.kicker}>{title}</p>
+            <h1>{profile.name}</h1>
+            <p>{summary}</p>
           </header>
-          {collection !== 'publications' && filterControls}
+          {collection === 'students' && filterControls}
           <section id={collection} className={profileStyles.section}>
             <div className={profileStyles.sectionContent}>
+              {tabs}
+              {collection === 'publications' && filterControls}
               {total ? list : <p className={profileStyles.empty}>No entries match these filters.</p>}
               <Pagination base={base} filters={filters} page={page} total={total} />
             </div>

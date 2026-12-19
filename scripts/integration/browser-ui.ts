@@ -279,19 +279,34 @@ export async function checkProfessorEditorUi(session: Session, origin: string) {
     };
     const publicationInput = page.getByLabel('Import publications from CSV', { exact: true });
     await publicationInput.setInputFiles(publicationFile);
-    let importDialog = page.getByRole('dialog', { name: 'Import publications from CSV' });
+    let importDialog = page.getByRole('dialog', { name: 'Import publications' });
     await uiExpect(importDialog).toContainText('CSV, quoted publication');
     await importDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
     await uiExpect(publicationSection.locator('summary')).toHaveCount(0);
     await publicationInput.setInputFiles(publicationFile);
+    await importDialog.getByRole('button', { name: 'Close dialog', exact: true }).click();
+    await uiExpect(importDialog).toHaveCount(0);
+    await publicationInput.setInputFiles(publicationFile);
+    await uiExpect(importDialog).toBeVisible();
+    await page.mouse.click(5, 5);
+    await uiExpect(importDialog).toHaveCount(0);
+    await uiExpect(publicationSection.locator('summary')).toHaveCount(0);
+    await publicationInput.setInputFiles(publicationFile);
     await importDialog.getByRole('button', { name: 'Add 1 publications', exact: true }).click();
     await uiExpect(publicationSection.locator('summary')).toContainText('CSV, quoted publication');
+    await publicationInput.setInputFiles(publicationFile);
+    await uiExpect(importDialog).toContainText('This title is already listed, so nothing new would be added.');
+    await importDialog.getByRole('radio', { name: 'Keep the current 1 and add new ones' }).check();
+    await uiExpect(importDialog.getByRole('button', { name: /^Add \d/ })).toHaveCount(0);
+    await importDialog.getByRole('radio', { name: 'Replace the current 1 publications' }).check();
+    await importDialog.getByRole('button', { name: 'Replace with 1 publications', exact: true }).click();
+    await uiExpect(publicationSection.locator('summary')).toHaveCount(1);
     await publicationInput.setInputFiles({
       name: 'invalid.csv',
       mimeType: 'text/csv',
       buffer: Buffer.from('Wrong header\nBad row'),
     });
-    importDialog = page.getByRole('dialog', { name: 'Import publications from CSV' });
+    importDialog = page.getByRole('dialog', { name: 'Import publications' });
     await uiExpect(importDialog.getByRole('alert')).toContainText('columns must match');
     await importDialog.getByRole('button', { name: 'Close', exact: true }).click();
     await uiExpect(publicationSection.locator('summary')).toHaveCount(1);
@@ -304,7 +319,7 @@ export async function checkProfessorEditorUi(session: Session, origin: string) {
       ),
     });
     await page
-      .getByRole('dialog', { name: 'Import patents from CSV' })
+      .getByRole('dialog', { name: 'Import patents' })
       .getByRole('button', { name: 'Add 1 patents', exact: true })
       .click();
     await uiExpect(page.locator('#editor-patents summary')).toContainText('CSV patent');

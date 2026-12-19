@@ -1,53 +1,52 @@
 'use client';
 
-import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import styles from './ProfileCollection.module.css';
 
-type Props = {
-  base: string;
-  types: { value: string; label: string }[];
-  years: number[];
-  selectedType: string;
-  selectedYear: string;
-};
+const CHIP_YEARS = 5;
 
-export default function PublicationFilters({ base, types, years, selectedType, selectedYear }: Props) {
+type Props = { base: string; type: string; years: number[]; selectedYear?: number };
+
+export default function PublicationFilters({ base, type, years, selectedYear }: Props) {
   const router = useRouter();
-  const [type, setType] = useState(selectedType);
-  const [year, setYear] = useState(selectedYear);
-
-  function apply(nextType: string, nextYear: string) {
-    const query = new URLSearchParams();
-    if (nextType) query.set('type', nextType);
-    if (nextYear) query.set('year', nextYear);
-    router.replace(`${base}${query.size ? `?${query}` : ''}`, { scroll: false });
-  }
+  const href = (year?: number) => {
+    const query = new URLSearchParams({ ...(type ? { type } : {}), ...(year ? { year: String(year) } : {}) });
+    return `${base}${query.size ? `?${query}` : ''}`;
+  };
+  const chips = years.slice(0, CHIP_YEARS);
+  const earlier = years.slice(CHIP_YEARS);
+  const earlierSelected = earlier.includes(selectedYear ?? 0);
 
   return (
-    <div className={styles.filters} aria-label="Filter publications">
-      <label>
-        Publication type
-        <select value={type} onChange={(event) => {
-          const nextType = event.target.value;
-          setType(nextType);
-          apply(nextType, year);
-        }}>
-          <option value="">All types</option>
-          {types.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+    <nav className={styles.years} aria-label="Filter by year">
+      {[undefined, ...chips].map((year) => (
+        <Link
+          key={year ?? 'all'}
+          href={href(year)}
+          scroll={false}
+          aria-current={year === selectedYear ? 'page' : undefined}
+        >
+          {year ?? 'All years'}
+        </Link>
+      ))}
+      {earlier.length > 0 && (
+        <select
+          aria-label="Earlier years"
+          data-active={earlierSelected || undefined}
+          value={earlierSelected ? selectedYear : ''}
+          onChange={(event) => router.replace(href(Number(event.target.value)), { scroll: false })}
+        >
+          <option value="" disabled>
+            Earlier
+          </option>
+          {earlier.map((year) => (
+            <option key={year} value={year}>
+              {year}
+            </option>
+          ))}
         </select>
-      </label>
-      <label>
-        Year
-        <select value={year} onChange={(event) => {
-          const nextYear = event.target.value;
-          setYear(nextYear);
-          apply(type, nextYear);
-        }}>
-          <option value="">All years</option>
-          {years.map((value) => <option key={value} value={value}>{value}</option>)}
-        </select>
-      </label>
-    </div>
+      )}
+    </nav>
   );
 }

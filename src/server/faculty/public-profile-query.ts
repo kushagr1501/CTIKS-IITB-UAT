@@ -39,7 +39,11 @@ export function publicCoreProfileQuery(
           },
           publications: {
             ...(limits ? { take: limits.publications } : {}),
-            orderBy: [{ displayOrder: 'asc' as const }, { id: 'asc' as const }],
+            orderBy: [
+              { year: { sort: 'desc' as const, nulls: 'last' as const } },
+              { displayOrder: 'asc' as const },
+              { id: 'asc' as const },
+            ],
             select: {
               id: true,
               title: true,
