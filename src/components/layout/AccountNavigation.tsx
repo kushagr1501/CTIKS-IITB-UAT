@@ -57,7 +57,7 @@ export default function AccountNavigation({ area }: { area: 'admin' | 'faculty' 
         aria-label="View website (opens in a new tab)"
         className="rounded-lg px-3 py-2 text-sm text-[#71573f] underline decoration-current underline-offset-4 hover:bg-transparent hover:text-[#820d0d]"
       >
-        View website ↗
+        View website
       </Link>
       {/* Browser extensions can add fdprocessedid before this control hydrates. */}
       <button

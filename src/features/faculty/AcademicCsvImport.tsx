@@ -284,7 +284,7 @@ export default function AcademicCsvImport({
       >
         Download CSV template
       </button>
-      <label className="inline-flex min-h-9 cursor-pointer items-center justify-center rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 transition-colors hover:bg-stone-100 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#c28b28]">
+      <label className="inline-flex min-h-9 cursor-pointer items-center justify-center rounded-lg border border-[#8a9a5b] bg-white px-3 py-2 text-sm font-semibold text-[#4f5f1f] transition-colors hover:bg-[#f4f6ec] focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#c28b28]">
         {reading ? 'Reading CSV…' : 'Import CSV'}
         <input
           type="file"

@@ -94,7 +94,7 @@ export default function FacultyEditorActions({
         </div>
         {identity.visible && (
           <Link href={`/people/${identity.slug}`} target="_blank" className={styles.viewButton}>
-            View public profile ↗
+            View public profile
           </Link>
         )}
       </div>

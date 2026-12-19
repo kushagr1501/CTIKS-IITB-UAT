@@ -151,7 +151,7 @@ export default function ActivityManager({ initialActivities }: { initialActiviti
             aria-label="View activities page (opens in a new tab)"
             className="mr-1 text-sm font-medium text-ctiks-maroon underline underline-offset-4"
           >
-            View activities page ↗
+            View activities page
           </Link>
           <button className="admin-secondary" disabled={busy} onClick={reload}>
             Refresh list

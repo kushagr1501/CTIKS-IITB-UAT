@@ -137,7 +137,7 @@ export default async function ActivityListing({
                       </span>
                     )}
                     {activity.supportingDocumentUrl && (
-                      <a className={styles.actionLink} href={activity.supportingDocumentUrl} target="_blank" rel="noopener noreferrer">View supporting PDF ↗</a>
+                      <a className={styles.actionLink} href={activity.supportingDocumentUrl} target="_blank" rel="noopener noreferrer">View supporting PDF</a>
                     )}
                     {activity.registrationUrl && (
                       <a

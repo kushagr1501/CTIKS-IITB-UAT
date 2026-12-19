@@ -100,7 +100,7 @@ export default function AcademicEntries<T extends Record<string, EntryValue>>({
           {(name === 'publications' || name === 'patents') && rows.length > 0 && (
             <button
               type="button"
-              className="admin-secondary min-h-9 !px-3 !py-2 text-sm"
+              className="inline-flex min-h-9 items-center justify-center rounded-lg border border-red-300 bg-white px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50"
               onClick={() => {
                 if (
                   window.confirm(`Remove all ${rows.length} ${label.toLowerCase()} entries from this draft?`)
@@ -113,7 +113,7 @@ export default function AcademicEntries<T extends Record<string, EntryValue>>({
           )}
           <button
             type="button"
-            className="admin-secondary"
+            className="admin-primary min-h-9 border border-transparent !py-2 disabled:!cursor-not-allowed"
             disabled={rows.length >= limit}
             onClick={() => setAdding(true)}
           >

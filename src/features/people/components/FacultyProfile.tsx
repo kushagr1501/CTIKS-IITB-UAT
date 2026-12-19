@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { PublicationTypeCounts, getPublicCoreFacultyProfile } from '@/server/faculty/public';
 import { doiHref, splitOwnerName } from '../publication-format';
+import Biography from './Biography';
 import FacultyPortrait from './FacultyPortrait';
 import styles from './FacultyProfile.module.css';
 import {
@@ -53,7 +54,6 @@ function ExternalLink({ url, children }: { url: string; children: ReactNode }) {
   return href ? (
     <a href={href} target="_blank" rel="noopener noreferrer">
       {children}
-      <span aria-hidden="true"> ↗</span>
       <span className="sr-only"> (opens in a new tab)</span>
     </a>
   ) : null;
@@ -550,9 +550,11 @@ export default function FacultyProfile({ profile, totals }: { profile: Profile; 
                 <p className={styles.department}>{profile.department}</p>
               </div>
               {profile.biography && (
-                <div className={styles.biography}>
-                  <p className={styles.prose}>{profile.biography}</p>
-                </div>
+                <Biography
+                  name={profile.name}
+                  role={[profile.designation || 'Core Faculty Member', profile.department].filter(Boolean).join(' · ')}
+                  text={profile.biography}
+                />
               )}
             </div>
           </header>

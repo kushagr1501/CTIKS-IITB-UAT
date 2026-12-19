@@ -419,3 +419,41 @@ export async function checkPasswordResetUi(
     await faculty.browser.close();
   }
 }
+
+// Long biographies are cut on the profile and open in full in a dialog; short ones show whole.
+export async function checkPublicBiographyUi(origin: string, slug: string, biography: string, longBiography: boolean) {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1100, height: 900 } });
+    const pageErrors: string[] = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    const response = await page.goto(`${origin}/people/${slug}`, { waitUntil: 'networkidle' });
+    assert.equal(response?.status(), 200, 'public profile renders');
+    await uiExpect(page.getByText(biography.slice(0, 40)).first()).toBeVisible();
+    const readMore = page.getByRole('button', { name: 'Read more' });
+    if (!longBiography) {
+      await uiExpect(readMore).toHaveCount(0);
+      assert.deepEqual(pageErrors, []);
+      console.log('PASS Playwright short biography shows in full without Read more');
+      return;
+    }
+    const dialog = page.getByRole('dialog');
+    await readMore.click();
+    await uiExpect(dialog).toBeVisible();
+    await uiExpect(dialog.getByRole('heading', { level: 2 })).toBeVisible();
+    await uiExpect(dialog.locator('img[src*="ctiks-logo"]')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await uiExpect(dialog).toBeHidden();
+    await readMore.click();
+    await dialog.getByRole('button', { name: 'Close biography' }).click();
+    await uiExpect(dialog).toBeHidden();
+    await readMore.click();
+    await uiExpect(dialog).toBeVisible();
+    await page.mouse.click(5, 5);
+    await uiExpect(dialog).toBeHidden();
+    assert.deepEqual(pageErrors, [], 'public profile must not throw JavaScript errors');
+    console.log('PASS Playwright long biography: Read more opens the full text, closes by Esc, x and outside click');
+  } finally {
+    await browser.close();
+  }
+}

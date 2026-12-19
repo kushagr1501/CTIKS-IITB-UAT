@@ -5,7 +5,7 @@ import type { FacultyRecord } from '../../src/features/admin/types';
 import { BrowserSession, expectStatus } from './http-session';
 import type { FacultyDirectoryFixture } from './faculty-directory';
 import { checkFacultyEditor } from './faculty-editor';
-import { checkProfessorEditorUi } from './browser-ui';
+import { checkProfessorEditorUi, checkPublicBiographyUi } from './browser-ui';
 
 export async function createFacultyAccount(
   database: PrismaClient,
@@ -141,6 +141,20 @@ export async function checkFacultyAccess(
     profile.id,
   );
   await checkProfessorEditorUi(facultyBrowser, origin);
+  const published = await database.facultyProfile.findUniqueOrThrow({ where: { id: accountBody.faculty.id } });
+  const shortBiography = 'A short biography for the public profile.';
+  const longBiography = Array(12).fill('A long biography sentence that keeps going for testing.').join(' ');
+  await database.facultyProfile.update({
+    where: { id: published.id },
+    data: { visible: true, biography: shortBiography },
+  });
+  await checkPublicBiographyUi(origin, published.slug, shortBiography, false);
+  await database.facultyProfile.update({ where: { id: published.id }, data: { biography: longBiography } });
+  await checkPublicBiographyUi(origin, published.slug, longBiography, true);
+  await database.facultyProfile.update({
+    where: { id: published.id },
+    data: { visible: published.visible, biography: published.biography },
+  });
   await expectStatus(await facultyBrowser.request('/faculty/security'), 200, 'faculty password page renders');
   const redirected = await facultyBrowser.request('/admin/people');
   if (redirected.status === 307) assert.equal(redirected.headers.get('location'), '/faculty');

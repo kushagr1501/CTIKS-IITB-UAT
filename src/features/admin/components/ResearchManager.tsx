@@ -277,7 +277,7 @@ export default function ResearchManager({
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <Link className="text-sm font-medium text-ctiks-maroon underline" href="/research" target="_blank">
-            View Research page ↗
+            View Research page
           </Link>
           <button className="admin-primary" type="button" disabled={busy || !hydrated} onClick={() => open('new')}>
             Add area

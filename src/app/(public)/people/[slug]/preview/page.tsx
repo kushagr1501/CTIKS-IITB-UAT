@@ -34,7 +34,7 @@ export default async function FacultyDemoPage({ params }: { params: Promise<{ sl
               target="_blank"
               rel="noopener noreferrer"
             >
-              Source website ↗
+              Source website
             </a>
           </p>
         </div>
