@@ -198,7 +198,7 @@ export default function AcademicCsvImport({
   onImport: (rows: ImportedEntry[]) => void;
 }) {
   const [preview, setPreview] = useState<{ fileName: string; entries: ImportedEntry[] } | null>(null);
-  const [mode, setMode] = useState<ImportMode>('replace');
+  const [mode, setMode] = useState<ImportMode>('add');
   const [error, setError] = useState('');
   const [reading, setReading] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -234,7 +234,7 @@ export default function AcademicCsvImport({
       if (entries.length > limit) {
         throw new Error(`This CSV has more than the ${limit}-entry limit. Split it into smaller files.`);
       }
-      setMode('replace');
+      setMode('add');
       setPreview({ fileName: file.name, entries });
       setDialogOpen(true);
     } catch (cause) {

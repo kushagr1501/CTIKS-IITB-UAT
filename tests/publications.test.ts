@@ -32,15 +32,19 @@ test('replace swaps in the corrected file', () => {
   assert.deepEqual([result.added, result.skipped], [2, 0]);
 });
 
-test('add keeps existing entries, appends new ones and skips duplicates', () => {
+test('add keeps existing entries, puts new ones first and skips duplicates', () => {
   const existing = [entry('First'), entry('Second')];
-  const result = mergeImport(existing, [entry('second'), entry('Third'), entry('Third ')], 'add');
+  const result = mergeImport(
+    existing,
+    [entry('second'), entry('Third'), entry('Fourth'), entry('Third ')],
+    'add',
+  );
   assert.deepEqual(
     result.rows.map((row) => row.title),
-    ['First', 'Second', 'Third'],
+    ['Third', 'Fourth', 'First', 'Second'],
   );
-  assert.deepEqual([result.added, result.skipped], [1, 2]);
-  assert.equal(result.rows[0], existing[0], 'existing rows keep their edits');
+  assert.deepEqual([result.added, result.skipped], [2, 2]);
+  assert.equal(result.rows[2], existing[0], 'existing rows keep their edits');
 });
 
 test('add with nothing new adds nothing', () => {

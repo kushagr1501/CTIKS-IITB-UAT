@@ -77,10 +77,33 @@ export default function AcademicEntries<T extends Record<string, EntryValue>>({
   allowLocalUploads?: boolean;
 }) {
   const [adding, setAdding] = useState(false);
-  function move(index: number, direction: -1 | 1) {
-    const next = [...rows];
-    [next[index], next[index + direction]] = [next[index + direction], next[index]];
+  // Each row keeps its own key while rows move, so an open entry stays open on the same row.
+  const [order, setOrder] = useState(() => ({
+    rows,
+    keys: rows.map((_, index) => index),
+    next: rows.length,
+  }));
+  let keys = order.keys;
+  if (order.rows !== rows) {
+    // An edit keeps the same rows in place; an import or a reload starts new keys.
+    const synced =
+      order.rows.length === rows.length
+        ? { ...order, rows }
+        : { rows, keys: rows.map((_, index) => order.next + index), next: order.next + rows.length };
+    setOrder(synced);
+    keys = synced.keys;
+  }
+
+  function change(next: T[], nextKeys: number[], nextCounter = order.next) {
+    setOrder({ rows: next, keys: nextKeys, next: nextCounter });
     onChange(next);
+  }
+  function move(from: number, to: number) {
+    const next = [...rows];
+    const nextKeys = [...keys];
+    next.splice(to, 0, ...next.splice(from, 1));
+    nextKeys.splice(to, 0, ...nextKeys.splice(from, 1));
+    change(next, nextKeys);
   }
   return (
     <section id={sectionId ?? `editor-${name}`} className="admin-panel scroll-mt-6">
@@ -124,7 +147,7 @@ export default function AcademicEntries<T extends Record<string, EntryValue>>({
       {!rows.length && <p className="text-base text-stone-600">No entries added.</p>}
       <ol className="space-y-4">
         {rows.map((row, index) => (
-          <li key={index} className="min-w-0">
+          <li key={keys[index]} className="min-w-0">
             <Entry
               name={name}
               row={row}
@@ -142,8 +165,17 @@ export default function AcademicEntries<T extends Record<string, EntryValue>>({
                 type="button"
                 className={moveButtonClass}
                 disabled={index === 0}
+                aria-label={`Move ${label} entry ${index + 1} to the top`}
+                onClick={() => move(index, 0)}
+              >
+                <span aria-hidden="true">⤒</span> Move to top
+              </button>
+              <button
+                type="button"
+                className={moveButtonClass}
+                disabled={index === 0}
                 aria-label={`Move ${label} entry ${index + 1} up`}
-                onClick={() => move(index, -1)}
+                onClick={() => move(index, index - 1)}
               >
                 <span aria-hidden="true">↑</span> Move up
               </button>
@@ -152,9 +184,18 @@ export default function AcademicEntries<T extends Record<string, EntryValue>>({
                 className={moveButtonClass}
                 disabled={index === rows.length - 1}
                 aria-label={`Move ${label} entry ${index + 1} down`}
-                onClick={() => move(index, 1)}
+                onClick={() => move(index, index + 1)}
               >
                 <span aria-hidden="true">↓</span> Move down
+              </button>
+              <button
+                type="button"
+                className={moveButtonClass}
+                disabled={index === rows.length - 1}
+                aria-label={`Move ${label} entry ${index + 1} to the bottom`}
+                onClick={() => move(index, rows.length - 1)}
+              >
+                <span aria-hidden="true">⤓</span> Move to bottom
               </button>
               <button
                 type="button"
@@ -162,7 +203,10 @@ export default function AcademicEntries<T extends Record<string, EntryValue>>({
                 aria-label={`Delete ${label} entry ${index + 1}`}
                 onClick={() => {
                   if (window.confirm(`Delete this ${label.toLowerCase()} entry?`))
-                    onChange(rows.filter((_, position) => position !== index));
+                    change(
+                      rows.filter((_, position) => position !== index),
+                      keys.filter((_, position) => position !== index),
+                    );
                 }}
               >
                 <svg
@@ -194,7 +238,8 @@ export default function AcademicEntries<T extends Record<string, EntryValue>>({
           onLocalMediaUploaded={onLocalMediaUploaded}
           create={create}
           onAdd={(row) => {
-            if (rows.length < limit) onChange([...rows, row]);
+            // New entries are usually the latest ones, so they go first.
+            if (rows.length < limit) change([row, ...rows], [order.next, ...keys], order.next + 1);
           }}
           onClose={() => setAdding(false)}
         />

@@ -20,7 +20,8 @@ export function mergeImport<T extends Importable>(existing: T[], incoming: T[], 
     return true;
   });
   return {
-    rows: mode === 'add' ? [...existing, ...added] : added,
+    // Imported additions go first, like entries added one at a time.
+    rows: mode === 'add' ? [...added, ...existing] : added,
     added: added.length,
     skipped: incoming.length - added.length,
   };
