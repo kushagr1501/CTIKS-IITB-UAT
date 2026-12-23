@@ -146,6 +146,7 @@ export function buildFacultyDemoProfile(existing: Profile): Profile {
             socialLinks: [],
           },
         ],
+        customSections: existing.revisions[0]?.customSections ?? [],
       },
     ],
   };

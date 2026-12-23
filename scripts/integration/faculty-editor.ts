@@ -128,6 +128,15 @@ export async function checkFacultyEditor(
         ],
       },
     ],
+    customSections: [
+      { heading: 'Welcome note', subheading: '', description: '', placeAfter: 'top' },
+      {
+        heading: 'Awards and honours',
+        subheading: 'Selected recognitions',
+        description: 'Best paper award, see https://example.com/award.',
+        placeAfter: 'publications',
+      },
+    ],
   };
   const firstInput = input();
   state = (await result(faculty, 200, { method: 'PUT', body: firstInput })).faculty;
@@ -139,6 +148,13 @@ export async function checkFacultyEditor(
   assert.deepEqual((await result(faculty, 200)).faculty, state, 'draft survives reload');
   assert.equal(state.content.students[0].imageUrl, '/assets/iitb-logo.png');
   assert.equal(state.content.students[0].socialLinks.length, 2);
+  assert.deepEqual(
+    state.content.customSections.map(({ heading, placeAfter }) => [heading, placeAfter]),
+    [
+      ['Welcome note', 'top'],
+      ['Awards and honours', 'publications'],
+    ],
+  );
   await result(faculty, 409, { method: 'PUT', body: firstInput });
   assert.equal(
     await database.facultyProfileRevision.count({ where: { facultyId: id, status: 'PUBLISHED' } }),
@@ -197,10 +213,23 @@ export async function checkFacultyEditor(
   assert.ok(publicHtml.includes('LinkedIn'));
   assert.ok(publicHtml.includes('scholar.google.com/citations?user=fixture'));
   assert.ok(publicHtml.includes('/assets/iitb-logo.png'));
+  // Custom sections appear where they were placed, with typed links made clickable.
+  const headingAt = (title: string) => publicHtml.indexOf(`>${title}</h2>`);
+  assert.ok(headingAt('Welcome note') >= 0 && headingAt('Welcome note') < headingAt('Education'));
+  assert.ok(headingAt('Publications') < headingAt('Awards and honours'));
+  assert.ok(headingAt('Awards and honours') < headingAt('Patents'));
+  assert.ok(publicHtml.includes('Selected recognitions'));
+  assert.ok(publicHtml.includes('href="https://example.com/award"'));
+  const welcome = publicHtml.slice(
+    headingAt('Welcome note'),
+    publicHtml.indexOf('</section>', headingAt('Welcome note')),
+  );
+  assert.ok(!welcome.includes('sectionContent'), 'a heading-only custom section shows no empty box');
   assert.equal(JSON.stringify(publicProfile).includes('sourceProfileVersion'), false);
 
   // Public reads continue using the accepted revision while another draft is edited.
   state.content.biography = 'DO NOT LEAK draft';
+  state.content.customSections[1].heading = 'DO NOT LEAK custom heading';
   state.content.education = [];
   state.content.students[0].biography = '';
   state.content.students[0].imageUrl = '';
@@ -249,22 +278,20 @@ export async function checkFacultyEditor(
     publications: [],
     patents: [],
     students: [],
+    customSections: [],
   };
   state = (await result(faculty, 200, { method: 'PUT', body: input('publish') })).faculty;
   const cleared = await database.facultyProfile.findFirstOrThrow(publicCoreProfileQuery(original.slug));
   assert.equal(cleared.biography, '');
   assert.equal(cleared.revisions[0].education.length, 0);
   assert.equal(cleared.revisions[0].publications.length, 0);
-  assert.equal(
-    (
-      await database.facultyProfileRevision.findUniqueOrThrow({
-        where: { id: acceptedId.id },
-        include: { education: true },
-      })
-    ).education.length,
-    2,
-    'previous published content retained',
-  );
+  assert.equal(cleared.revisions[0].customSections.length, 0);
+  const previous = await database.facultyProfileRevision.findUniqueOrThrow({
+    where: { id: acceptedId.id },
+    include: { education: true, customSections: true },
+  });
+  assert.equal(previous.education.length, 2, 'previous published content retained');
+  assert.equal(previous.customSections.length, 2, 'previous published custom sections retained');
   assert.equal(
     (await database.facultyProfileRevision.findUniqueOrThrow({ where: { id: acceptedId.id } })).status,
     'SUPERSEDED',

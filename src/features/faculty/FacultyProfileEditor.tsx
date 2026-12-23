@@ -1,73 +1,112 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import FacultyEditorActions from './FacultyEditorActions';
 import { createFacultyTextField } from './faculty-text-field';
 import FacultyPortrait from '@/features/people/components/FacultyPortrait';
 import profileStyles from '@/features/people/components/FacultyProfile.module.css';
 import AcademicEntries from './AcademicEntries';
+import ProfileSectionList, { customSectionAnchor, customSectionToggleId } from './ProfileSectionList';
+import SectionToggle from './SectionToggle';
 import LocalMediaUpload from './LocalMediaUpload';
 import { collections } from './entry-fields';
 import styles from './FacultyProfileEditor.module.css';
 import { academicContentSchema, type AcademicContent, type FacultyEditorState } from './profile-schema';
+import { pageLayout, profileSections, type ProfileSectionId } from './profile-sections';
+import { useRowKeys } from './use-row-keys';
+import { useFacultyDraft } from './use-faculty-draft';
 
-const AUTOSAVE_DELAY_MS = 1500;
-const PUBLISH_NOTICE_DURATION_MS = 6000;
-const MEDIA_CLEANUP_BATCH_SIZE = 100;
+// The section each saved field is edited in, so a problem with it can open that section.
+const fieldSections: Partial<Record<keyof AcademicContent, ProfileSectionId[]>> = {
+  education: ['education'],
+  courses: ['teaching'],
+  interests: ['research'],
+  researchTags: ['research'],
+  researchOverview: ['research'],
+  experience: ['experience'],
+  publications: ['publications'],
+  patents: ['patents'],
+  students: ['graduated-students', 'current-students'],
+  publicEmail: ['contact'],
+  publicPhone: ['contact'],
+  officeAddress: ['contact'],
+  websiteUrl: ['contact'],
+};
 
-function localMediaUrls(value: unknown): string[] {
-  if (typeof value === 'string')
-    return /^\/api\/local-media\/[a-z0-9][a-z0-9-]{0,79}\.(?:jpg|png|webp|pdf)$/i.test(value) ? [value] : [];
-  if (Array.isArray(value)) return value.flatMap(localMediaUrls);
-  if (value && typeof value === 'object') return Object.values(value).flatMap(localMediaUrls);
-  return [];
-}
+// Where each standard section is edited on this page.
+const sectionAnchors: Record<ProfileSectionId, string> = {
+  education: 'editor-education',
+  teaching: 'editor-courses',
+  research: 'editor-researchTags',
+  experience: 'editor-experience',
+  publications: 'editor-publications',
+  patents: 'editor-patents',
+  'graduated-students': 'editor-graduated-students',
+  'current-students': 'editor-current-students',
+  contact: 'editor-office-contact',
+};
+const sectionLabels = Object.fromEntries(profileSections.map(({ id, label }) => [id, label])) as Record<
+  ProfileSectionId,
+  string
+>;
 
 export default function FacultyProfileEditor({ initialState }: { initialState: FacultyEditorState }) {
-  const [state, setState] = useState(initialState);
   const allowLocalUploads = true;
-  const [content, setContent] = useState(initialState.content);
   const [areaInput, setAreaInput] = useState('');
   const [areaError, setAreaError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [autosaving, setAutosaving] = useState(false);
-  const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
-  const [publishNotice, setPublishNotice] = useState('');
-  const uploadedMedia = useRef(new Set<string>());
-  const saving = useRef(false);
-  const lastAutosaveAttempt = useRef('');
-  const saveRef = useRef<(action: 'save' | 'publish' | 'discard', automatic?: boolean) => Promise<void>>(
-    async () => {},
-  );
-  const contentKey = JSON.stringify(content);
-  const dirty = contentKey !== JSON.stringify(state.content) || areaInput.trim().length > 0;
-  useEffect(() => {
-    if (!publishNotice) return;
-    const timer = window.setTimeout(() => setPublishNotice(''), PUBLISH_NOTICE_DURATION_MS);
-    return () => window.clearTimeout(timer);
-  }, [publishNotice]);
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = '';
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
-  function setField<K extends keyof AcademicContent>(key: K, value: AcademicContent[K]) {
-    setContent((current) => ({ ...current, [key]: value }));
-    setMessage('');
-    setPublishNotice('');
+  const pendingArea = areaInput.trim();
+  // Sections start closed so the page reads as a short list; tapping a heading opens it.
+  const [expanded, setExpanded] = useState<string[]>([]);
+  const isExpanded = (id: string) => expanded.includes(id);
+  function setSectionExpanded(id: string, open: boolean) {
+    setExpanded((current) =>
+      open ? (current.includes(id) ? current : [...current, id]) : current.filter((other) => other !== id),
+    );
   }
-  function rememberUploadedMedia(url: string) {
-    uploadedMedia.current.add(url);
-  }
+  const {
+    state,
+    content,
+    setField,
+    dirty,
+    busy,
+    locked,
+    autosaving,
+    error,
+    message,
+    publishNotice,
+    dismissPublishNotice,
+    save,
+    rememberUploadedMedia,
+  } = useFacultyDraft(initialState, {
+    pendingInput: Boolean(pendingArea),
+    // A research area still in the input box is saved along with the rest.
+    prepare: (current) =>
+      pendingArea ? { ...current, researchTags: [...current.researchTags, pendingArea] } : current,
+    onInvalid(issue, automatic) {
+      const [field, index] = issue.path;
+      if (field === 'researchTags') setAreaError(issue.message);
+      let sections = fieldSections[field as keyof AcademicContent] ?? [];
+      if (field === 'students' && typeof index === 'number')
+        sections = [
+          content.students[index]?.status === 'GRADUATED' ? 'graduated-students' : 'current-students',
+        ];
+      for (const id of sections) setSectionExpanded(id, true);
+      if (automatic) return;
+      const target =
+        field === 'customSections'
+          ? document.querySelector(`[data-custom-section="${String(index)}"]`)
+          : document.getElementById(sections[0] ? sectionAnchors[sections[0]] : `editor-${String(field)}`);
+      target?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    },
+    onSaved() {
+      setAreaInput('');
+      setAreaError('');
+    },
+  });
+  const customKeys = useRowKeys(content.customSections);
   function addResearchArea() {
-    const area = areaInput.trim();
-    if (!area) return;
-    const result = academicContentSchema.shape.researchTags.safeParse([...content.researchTags, area]);
+    if (!pendingArea) return;
+    const result = academicContentSchema.shape.researchTags.safeParse([...content.researchTags, pendingArea]);
     if (!result.success) {
       setAreaError(result.error.issues[0].message);
       return;
@@ -76,124 +115,227 @@ export default function FacultyProfileEditor({ initialState }: { initialState: F
     setAreaInput('');
     setAreaError('');
   }
-  async function save(action: 'save' | 'publish' | 'discard', automatic = false) {
-    if (saving.current) return;
-    if (
-      action === 'discard' &&
-      !window.confirm(
-        'Discard the saved draft and any unsaved edits? Your published profile will stay as it is.',
-      )
-    )
-      return;
-    setError('');
-    setMessage('');
-    setPublishNotice('');
-    const parsed = academicContentSchema.safeParse({
-      ...content,
-      researchTags: areaInput.trim() ? [...content.researchTags, areaInput.trim()] : content.researchTags,
-    });
-    if (action !== 'discard' && !parsed.success) {
-      const issue = parsed.error.issues[0];
-      const path = issue.path
-        .map((part) => (typeof part === 'number' ? `entry ${part + 1}` : part))
-        .join(' → ');
-      setError(`${path}: ${issue.message}`);
-      if (issue.path[0] === 'researchTags') setAreaError(issue.message);
-      if (!automatic) {
-        document
-          .getElementById(`editor-${String(issue.path[0])}`)
-          ?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-      }
-      return;
-    }
-    saving.current = true;
-    setBusy(true);
-    setAutosaving(automatic);
-    let cleanupFailed = false;
-    try {
-      const csrfResponse = await fetch('/api/auth/csrf', { cache: 'no-store' });
-      if (!csrfResponse.ok) throw new Error('Your session could not be verified. Sign in again.');
-      const csrf = await csrfResponse.json();
-      const response = await fetch('/api/faculty/profile', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf.token },
-        body: JSON.stringify({
-          action,
-          profileVersion: state.profileVersion,
-          draftVersion: state.draftVersion,
-          content: action === 'discard' ? state.content : parsed.data,
-        }),
-      });
-      const result = await response.json();
-      if (!response.ok) {
-        const diagnostic =
-          process.env.NODE_ENV === 'development' && typeof result.diagnostic === 'string'
-            ? ` (${result.diagnostic})`
-            : '';
-        throw new Error(
-          `${result.error || 'The profile could not be saved. Please try again.'}${diagnostic}`,
+  const textField = createFacultyTextField(content, setField);
+  const entries = (id: ProfileSectionId) => ({
+    expanded: isExpanded(id),
+    onExpandedChange: (open: boolean) => setSectionExpanded(id, open),
+  });
+  function renderSection(id: ProfileSectionId) {
+    switch (id) {
+      case 'education':
+        return (
+          <div className={styles.collectionWrap}>
+            <AcademicEntries
+              name="education"
+              rows={content.education}
+              {...collections.education}
+              {...entries(id)}
+              onChange={(rows) => setField('education', rows)}
+            />
+          </div>
+        );
+      case 'teaching':
+        return (
+          <div className={styles.collectionWrap}>
+            <AcademicEntries
+              name="courses"
+              rows={content.courses}
+              {...collections.courses}
+              {...entries(id)}
+              onChange={(rows) => setField('courses', rows)}
+            />
+          </div>
+        );
+      case 'research':
+        return (
+          <div className={styles.collectionWrap}>
+            <section id="editor-researchTags" className="admin-panel scroll-mt-6">
+              <div>
+                <h2 className="font-display text-2xl text-ctiks-maroon">
+                  <SectionToggle
+                    expanded={isExpanded(id)}
+                    controls="editor-research-body"
+                    onToggle={(open) => setSectionExpanded(id, open)}
+                  >
+                    Research areas
+                  </SectionToggle>
+                </h2>
+              </div>
+              <div
+                id="editor-research-body"
+                hidden={!isExpanded('research')}
+                // The grid display would otherwise override the hidden attribute.
+                className={`mt-5 gap-5 ${isExpanded('research') ? 'grid' : '!hidden'}`}
+              >
+                {textField('interests', 'Short description on faculty card', 1500, 2)}
+                <div>
+                  <label htmlFor="research-area-input" className={`${styles.field} mb-2`}>
+                    Add a research area
+                  </label>
+                  <div className="flex items-start gap-2 sm:gap-3">
+                    <input
+                      id="research-area-input"
+                      className={`${styles.control} min-w-0 flex-1`}
+                      placeholder="e.g. Indian astronomy"
+                      value={areaInput}
+                      maxLength={100}
+                      disabled={content.researchTags.length >= 30}
+                      aria-invalid={Boolean(areaError)}
+                      aria-describedby={`research-area-help${areaError ? ' research-area-error' : ''}`}
+                      onChange={(event) => {
+                        setAreaInput(event.target.value);
+                        setAreaError('');
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                          event.preventDefault();
+                          addResearchArea();
+                        }
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="admin-primary shrink-0 !py-2.5"
+                      disabled={!areaInput.trim() || content.researchTags.length >= 30}
+                      onClick={addResearchArea}
+                    >
+                      Add
+                    </button>
+                  </div>
+                  <p id="research-area-help" className="mt-2 text-sm text-stone-600">
+                    {content.researchTags.length}/30 areas · Up to 100 characters each. Press Enter or Add.
+                  </p>
+                  {areaError && (
+                    <p id="research-area-error" role="alert" className="mt-2 text-sm text-red-700">
+                      {areaError}
+                    </p>
+                  )}
+                  {content.researchTags.length > 0 && (
+                    <ul className={`${profileStyles.tags} mt-4`} aria-label="Selected research areas">
+                      {content.researchTags.map((area, index) => (
+                        <li key={`${area}-${index}`}>
+                          <span>{area}</span>
+                          <button
+                            type="button"
+                            aria-label={`Remove research area ${area}`}
+                            className="ml-2 text-lg text-ctiks-maroon hover:text-ctiks-red"
+                            onClick={() => {
+                              setField(
+                                'researchTags',
+                                content.researchTags.filter((_, position) => position !== index),
+                              );
+                              setAreaError('');
+                            }}
+                          >
+                            <span aria-hidden="true">×</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                {textField('researchOverview', 'Research overview', 8000, 5)}
+              </div>
+            </section>
+          </div>
+        );
+      case 'experience':
+        return (
+          <div className={styles.collectionWrap}>
+            <AcademicEntries
+              name="experience"
+              rows={content.experience}
+              {...collections.experience}
+              {...entries(id)}
+              onChange={(rows) => setField('experience', rows)}
+            />
+          </div>
+        );
+      case 'publications':
+        return (
+          <div className={styles.collectionWrap}>
+            <AcademicEntries
+              name="publications"
+              rows={content.publications}
+              {...collections.publications}
+              {...entries(id)}
+              allowLocalUploads={allowLocalUploads}
+              onLocalMediaUploaded={rememberUploadedMedia}
+              onChange={(rows) => setField('publications', rows)}
+            />
+          </div>
+        );
+      case 'patents':
+        return (
+          <div className={styles.collectionWrap}>
+            <AcademicEntries
+              name="patents"
+              rows={content.patents}
+              {...collections.patents}
+              {...entries(id)}
+              allowLocalUploads={allowLocalUploads}
+              onLocalMediaUploaded={rememberUploadedMedia}
+              onChange={(rows) => setField('patents', rows)}
+            />
+          </div>
+        );
+      case 'graduated-students':
+      case 'current-students': {
+        const status = id === 'graduated-students' ? ('GRADUATED' as const) : ('CURRENT' as const);
+        return (
+          <div className={styles.collectionWrap}>
+            <AcademicEntries
+              name="students"
+              {...collections.students}
+              {...entries(id)}
+              allowLocalUploads={allowLocalUploads}
+              onLocalMediaUploaded={rememberUploadedMedia}
+              sectionId={`editor-${id}`}
+              label={status === 'GRADUATED' ? 'Graduated students' : 'Current students'}
+              rows={content.students.filter((student) => student.status === status)}
+              create={() => ({ ...collections.students.create(), status })}
+              onChange={(updatedRows) =>
+                setField('students', [
+                  ...content.students.filter((student) => student.status !== status),
+                  ...updatedRows.map((row) =>
+                    row.status === 'CURRENT' ? { ...row, graduationYear: null } : row,
+                  ),
+                ])
+              }
+            />
+          </div>
         );
       }
-      const next = result.faculty as FacultyEditorState;
-      const retainedMedia = new Set(localMediaUrls(next.content));
-      const obsoleteMedia = [...new Set([...localMediaUrls(state.content), ...uploadedMedia.current])].filter(
-        (url) => !retainedMedia.has(url),
-      );
-      for (let index = 0; index < obsoleteMedia.length; index += MEDIA_CLEANUP_BATCH_SIZE) {
-        try {
-          const cleanupResponse = await fetch('/api/faculty/profile/media', {
-            method: 'DELETE',
-            headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf.token },
-            body: JSON.stringify({ urls: obsoleteMedia.slice(index, index + MEDIA_CLEANUP_BATCH_SIZE) }),
-          });
-          if (!cleanupResponse.ok) cleanupFailed = true;
-        } catch {
-          cleanupFailed = true;
-        }
-      }
-      for (const url of retainedMedia) uploadedMedia.current.delete(url);
-      if (!cleanupFailed) for (const url of obsoleteMedia) uploadedMedia.current.delete(url);
-      setState(next);
-      setContent(next.content);
-      setAreaInput('');
-      setAreaError('');
-      const successMessage =
-        action === 'save'
-          ? automatic
-            ? 'Draft saved automatically. Your public profile has not changed.'
-            : 'Draft saved. Your public profile has not changed.'
-          : action === 'discard'
-            ? 'Draft discarded. The current profile is loaded.'
-            : next.identity.visible
-              ? 'Published. Your changes are live on the website.'
-              : 'Content updated. This profile remains hidden until the administrator makes it visible.';
-      setMessage(action === 'publish' ? '' : successMessage);
-      if (action === 'publish') setPublishNotice(successMessage);
-      if (cleanupFailed) setMessage('Some unused local files could not be cleaned up.');
-    } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : 'The profile could not be saved. Your edits are still here.',
-      );
-    } finally {
-      saving.current = false;
-      setBusy(false);
-      setAutosaving(false);
+      case 'contact':
+        return (
+          <div className={styles.collectionWrap}>
+            <section id="editor-office-contact" className="admin-panel scroll-mt-6">
+              <div>
+                <h2 className="font-display text-2xl text-ctiks-maroon">
+                  <SectionToggle
+                    expanded={isExpanded(id)}
+                    controls="editor-office-contact-fields"
+                    onToggle={(open) => setSectionExpanded(id, open)}
+                  >
+                    Office &amp; contact
+                  </SectionToggle>
+                </h2>
+              </div>
+              <div
+                id="editor-office-contact-fields"
+                hidden={!isExpanded(id)}
+                className={`mt-5 gap-4 sm:grid-cols-2 ${isExpanded(id) ? 'grid' : '!hidden'}`}
+              >
+                {textField('publicEmail', 'Public email', 254, undefined, 'email')}
+                {textField('publicPhone', 'Public phone', 100, undefined, 'tel')}
+                {textField('websiteUrl', 'Personal website (HTTPS)', 2048, undefined, 'url')}
+                {textField('officeAddress', 'Office address', 2000, 3)}
+              </div>
+            </section>
+          </div>
+        );
     }
   }
-  useEffect(() => {
-    saveRef.current = save;
-  });
-  useEffect(() => {
-    if (!dirty || busy || areaInput.trim() || lastAutosaveAttempt.current === contentKey) {
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      lastAutosaveAttempt.current = contentKey;
-      void saveRef.current('save', true);
-    }, AUTOSAVE_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [areaInput, busy, contentKey, dirty]);
-  const textField = createFacultyTextField(content, setField);
   return (
     <div className={styles.canvas}>
       <form
@@ -208,29 +350,15 @@ export default function FacultyProfileEditor({ initialState }: { initialState: F
           hasDraft={state.hasDraft}
           autosaving={autosaving}
           dirty={dirty}
-          areaInput={areaInput}
+          pendingNote={pendingArea ? 'Add your research area to include it in the saved draft.' : undefined}
           busy={busy}
           error={error}
           message={message}
+          publishNotice={publishNotice}
+          onDismissPublishNotice={dismissPublishNotice}
           onSave={save}
         />
-        {publishNotice && (
-          <div className={styles.publishNotice} role="status" aria-live="polite">
-            <span className={styles.publishNoticeIcon} aria-hidden="true">
-              ✓
-            </span>
-            <p>{publishNotice}</p>
-            <button
-              type="button"
-              className={styles.publishNoticeDismiss}
-              aria-label="Dismiss confirmation"
-              onClick={() => setPublishNotice('')}
-            >
-              ×
-            </button>
-          </div>
-        )}
-        <fieldset disabled={busy} className={`${profileStyles.page} ${styles.page} min-w-0 border-0 p-0`}>
+        <fieldset disabled={locked} className={`${profileStyles.page} ${styles.page} min-w-0 border-0 p-0`}>
           <div className={profileStyles.content}>
             <div className={`${profileStyles.shell} ${styles.editorShell}`}>
               <section className={styles.profileHeader} aria-label="Edit your profile introduction">
@@ -238,25 +366,18 @@ export default function FacultyProfileEditor({ initialState }: { initialState: F
                   <div className={`${styles.portrait} ${!content.imageUrl ? styles.emptyPortrait : ''}`}>
                     <FacultyPortrait name={content.name} image={content.imageUrl || undefined} />
                     <LocalMediaUpload
-                        accept="image/jpeg,image/png,image/webp"
-                        storageName={`${content.name}-profile-picture`}
-                        value={content.imageUrl}
-                        onUploaded={(url) => {
-                          rememberUploadedMedia(url);
-                          setField('imageUrl', url);
-                        }}
-                        variant="profile-picture"
+                      accept="image/jpeg,image/png,image/webp"
+                      storageName={`${content.name}-profile-picture`}
+                      value={content.imageUrl}
+                      onUploaded={(url) => {
+                        rememberUploadedMedia(url);
+                        setField('imageUrl', url);
+                      }}
+                      variant="profile-picture"
                     />
                   </div>
                   <div className={styles.photoField}>
                     {textField('imageUrl', 'Photograph URL (HTTPS or /assets/)', 2048, undefined, 'url')}
-                  </div>
-                  <div id="editor-office-contact" className={styles.contactPanel}>
-                    <p className={styles.contactHeading}>Office & contact</p>
-                    {textField('publicEmail', 'Public email', 254, undefined, 'email', 'contact')}
-                    {textField('publicPhone', 'Public phone', 100, undefined, 'tel', 'contact')}
-                    {textField('officeAddress', 'Office address', 2000, 3, 'text', 'contact')}
-                    {textField('websiteUrl', 'Personal website (HTTPS)', 2048, undefined, 'url', 'contact')}
                   </div>
                 </div>
                 <div className={styles.profileIntro}>
@@ -289,184 +410,37 @@ export default function FacultyProfileEditor({ initialState }: { initialState: F
                 className={`${profileStyles.navigation} ${styles.sectionNav}`}
               >
                 <ul>
-                  <li>
-                    <a href="#editor-education">Education</a>
-                  </li>
-                  <li>
-                    <a href="#editor-courses">Teaching</a>
-                  </li>
-                  <li>
-                    <a href="#editor-researchTags">Research areas</a>
-                  </li>
-                  <li>
-                    <a href="#editor-experience">Work experience</a>
-                  </li>
-                  <li>
-                    <a href="#editor-publications">Publications</a>
-                  </li>
-                  <li>
-                    <a href="#editor-patents">Patents</a>
-                  </li>
-                  <li>
-                    <a href="#editor-graduated-students">Graduated students</a>
-                  </li>
-                  <li>
-                    <a href="#editor-current-students">Current students</a>
-                  </li>
-                  <li>
-                    <a href="#editor-office-contact">Office & contact</a>
-                  </li>
+                  {pageLayout(content.customSections).map((item) => {
+                    const link =
+                      item.kind === 'standard'
+                        ? { id: item.id, anchor: sectionAnchors[item.id], label: sectionLabels[item.id] }
+                        : {
+                            id: customSectionToggleId(customKeys.keys[item.index]),
+                            anchor: customSectionAnchor(customKeys.keys[item.index]),
+                            label: content.customSections[item.index].heading.trim() || 'Untitled section',
+                          };
+                    return (
+                      <li key={link.id}>
+                        <a
+                          href={`#${link.anchor}`}
+                          title={link.label}
+                          onClick={() => setSectionExpanded(link.id, true)}
+                        >
+                          <span className={profileStyles.navigationLabel}>{link.label}</span>
+                        </a>
+                      </li>
+                    );
+                  })}
                 </ul>
               </nav>
-              <div className={styles.sectionList}>
-                <div className={styles.collectionWrap}>
-                  <AcademicEntries
-                    name="education"
-                    rows={content.education}
-                    {...collections.education}
-                    onChange={(rows) => setField('education', rows)}
-                  />
-                </div>
-                <div className={styles.collectionWrap}>
-                  <AcademicEntries
-                    name="courses"
-                    rows={content.courses}
-                    {...collections.courses}
-                    onChange={(rows) => setField('courses', rows)}
-                  />
-                </div>
-                <section className={profileStyles.section} id="editor-researchTags">
-                  <div className={profileStyles.sectionHeading}>
-                    <h2>Research areas</h2>
-                  </div>
-                  <div className={`${profileStyles.sectionContent} grid gap-5`}>
-                    {textField('interests', 'Short description on faculty card', 1500, 2)}
-                    <div>
-                      <label htmlFor="research-area-input" className={`${styles.field} mb-2`}>
-                        Add a research area
-                      </label>
-                      <div className="flex items-start gap-2 sm:gap-3">
-                        <input
-                          id="research-area-input"
-                          className={`${styles.control} min-w-0 flex-1`}
-                          placeholder="e.g. Indian astronomy"
-                          value={areaInput}
-                          maxLength={100}
-                          disabled={content.researchTags.length >= 30}
-                          aria-invalid={Boolean(areaError)}
-                          aria-describedby={`research-area-help${areaError ? ' research-area-error' : ''}`}
-                          onChange={(event) => {
-                            setAreaInput(event.target.value);
-                            setAreaError('');
-                            setMessage('');
-                          }}
-                          onKeyDown={(event) => {
-                            if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-                              event.preventDefault();
-                              addResearchArea();
-                            }
-                          }}
-                        />
-                        <button
-                          type="button"
-                          className="admin-primary shrink-0 !py-2.5"
-                          disabled={!areaInput.trim() || content.researchTags.length >= 30}
-                          onClick={addResearchArea}
-                        >
-                          Add
-                        </button>
-                      </div>
-                      <p id="research-area-help" className="mt-2 text-sm text-stone-600">
-                        {content.researchTags.length}/30 areas · Up to 100 characters each. Press Enter or
-                        Add.
-                      </p>
-                      {areaError && (
-                        <p id="research-area-error" role="alert" className="mt-2 text-sm text-red-700">
-                          {areaError}
-                        </p>
-                      )}
-                      {content.researchTags.length > 0 && (
-                        <ul className={`${profileStyles.tags} mt-4`} aria-label="Selected research areas">
-                          {content.researchTags.map((area, index) => (
-                            <li key={`${area}-${index}`}>
-                              <span>{area}</span>
-                              <button
-                                type="button"
-                                aria-label={`Remove research area ${area}`}
-                                className="ml-2 text-lg text-ctiks-maroon hover:text-ctiks-red"
-                                onClick={() => {
-                                  setField(
-                                    'researchTags',
-                                    content.researchTags.filter((_, position) => position !== index),
-                                  );
-                                  setAreaError('');
-                                }}
-                              >
-                                <span aria-hidden="true">×</span>
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                    {textField('researchOverview', 'Research overview', 8000, 5)}
-                  </div>
-                </section>
-                <div className={styles.collectionWrap}>
-                  <AcademicEntries
-                    name="experience"
-                    rows={content.experience}
-                    {...collections.experience}
-                    onChange={(rows) => setField('experience', rows)}
-                  />
-                </div>
-                <div className={styles.collectionWrap}>
-                  <AcademicEntries
-                    name="publications"
-                    rows={content.publications}
-                    {...collections.publications}
-                    allowLocalUploads={allowLocalUploads}
-                    onLocalMediaUploaded={rememberUploadedMedia}
-                    onChange={(rows) => setField('publications', rows)}
-                  />
-                </div>
-                <div className={styles.collectionWrap}>
-                  <AcademicEntries
-                    name="patents"
-                    rows={content.patents}
-                    {...collections.patents}
-                    allowLocalUploads={allowLocalUploads}
-                    onLocalMediaUploaded={rememberUploadedMedia}
-                    onChange={(rows) => setField('patents', rows)}
-                  />
-                </div>
-                {(['GRADUATED', 'CURRENT'] as const).map((status) => {
-                  const rows = content.students.filter((student) => student.status === status);
-                  const label = status === 'GRADUATED' ? 'Graduated students' : 'Current students';
-                  return (
-                    <div key={status} className={styles.collectionWrap}>
-                      <AcademicEntries
-                        name="students"
-                        {...collections.students}
-                        allowLocalUploads={allowLocalUploads}
-                        onLocalMediaUploaded={rememberUploadedMedia}
-                        sectionId={`editor-${status === 'GRADUATED' ? 'graduated' : 'current'}-students`}
-                        label={label}
-                        rows={rows}
-                        create={() => ({ ...collections.students.create(), status })}
-                        onChange={(updatedRows) =>
-                          setField('students', [
-                            ...content.students.filter((student) => student.status !== status),
-                            ...updatedRows.map((row) =>
-                              row.status === 'CURRENT' ? { ...row, graduationYear: null } : row,
-                            ),
-                          ])
-                        }
-                      />
-                    </div>
-                  );
-                })}
-              </div>
+              <ProfileSectionList
+                content={content}
+                rowKeys={customKeys}
+                onChange={(sections) => setField('customSections', sections)}
+                renderStandard={renderSection}
+                isExpanded={isExpanded}
+                onExpandedChange={setSectionExpanded}
+              />
             </div>
           </div>
         </fieldset>

@@ -14,6 +14,9 @@ export default function AcademicEntryDialog<T extends Record<string, EntryValue>
   onClose,
   allowLocalUploads = false,
   onLocalMediaUploaded,
+  title = `Add entry · ${label}`,
+  description = 'Save or publish your profile to apply the new entry.',
+  submitLabel = 'Add entry',
 }: {
   name: AcademicCollection;
   label: string;
@@ -23,6 +26,9 @@ export default function AcademicEntryDialog<T extends Record<string, EntryValue>
   onClose: () => void;
   allowLocalUploads?: boolean;
   onLocalMediaUploaded?: (url: string) => void;
+  title?: string;
+  description?: string;
+  submitLabel?: string;
 }) {
   const [row, setRow] = useState(create);
   const [error, setError] = useState('');
@@ -86,10 +92,10 @@ export default function AcademicEntryDialog<T extends Record<string, EntryValue>
         <header className="flex shrink-0 items-start justify-between gap-4 border-b border-stone-200 px-5 py-5 sm:px-7">
           <div>
             <h2 id={titleId} className="font-display text-2xl text-ctiks-maroon">
-              Add entry · {label}
+              {title}
             </h2>
             <p id={descriptionId} className="mt-2 text-sm leading-6 text-stone-600">
-              Save or publish your profile to apply the new entry.
+              {description}
             </p>
           </div>
           <button
@@ -125,7 +131,7 @@ export default function AcademicEntryDialog<T extends Record<string, EntryValue>
             Cancel
           </button>
           <button type="submit" className="admin-primary">
-            Add entry
+            {submitLabel}
           </button>
         </footer>
       </form>

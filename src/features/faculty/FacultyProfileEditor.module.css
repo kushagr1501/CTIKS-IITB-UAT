@@ -38,7 +38,7 @@
   display: grid;
   min-width: 0;
   flex: 1;
-  gap: 8px;
+  gap: 2px;
 }
 
 .actionButtons {
@@ -49,16 +49,28 @@
 }
 
 .status {
-  min-width: 0;
-  color: rgb(255 255 255 / 88%);
-  font-size: 14px;
-  line-height: 1.5;
+  margin: 0;
+  color: white;
+  font: 700 15px/1.4 Montserrat, sans-serif;
+}
+
+
+.statusDetail {
+  margin: 0;
+  color: rgb(255 255 255 / 80%);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.statusError {
+  color: #ffe1dc;
+  font-weight: 600;
 }
 
 .visibilityNotice {
-  justify-self: center;
-  max-width: 100%;
-  margin: 0;
+  width: fit-content;
+  max-width: calc(100% - 32px);
+  margin: 0 auto 10px;
   border: 1px solid #f0c15b;
   border-radius: 8px;
   background: #fff7e9;
@@ -135,10 +147,13 @@
 .saveButton,
 .viewButton {
   display: inline-flex;
-  min-height: 38px;
+  min-height: 40px;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   border-radius: 24px;
+  cursor: pointer;
+  white-space: nowrap;
   padding: 8px 20px;
   font: 600 14px/1.4 Montserrat, sans-serif;
   text-decoration: none;
@@ -163,15 +178,26 @@
 .saveButton:hover,
 .viewButton:hover { background: rgb(255 255 255 / 12%); }
 
+.publishButton:disabled,
+.saveButton:disabled,
+.minorAction:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
 .minorAction {
+  min-height: 40px;
   border: 0;
   background: transparent;
-  padding: 8px 4px;
-  color: rgb(255 255 255 / 88%);
+  padding: 8px 6px;
+  color: rgb(255 255 255 / 85%);
   font: 500 13px/1.4 Montserrat, sans-serif;
   text-decoration: underline;
   text-underline-offset: 3px;
+  cursor: pointer;
 }
+
+.minorAction:hover { color: white; }
 
 .field {
   display: flex;
@@ -344,44 +370,6 @@
   font-size: 12px;
 }
 
-.contactPanel {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 14px;
-  padding: 27px 30px 31px;
-  background: #881716;
-}
-
-.contactHeading {
-  color: #f4ce85;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.contactPanel .field {
-  gap: 3px;
-  color: #f4ce85;
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.contactControl {
-  border: 1px solid rgb(255 247 235 / 30%);
-  background: rgb(255 255 255 / 8%);
-  color: #fff7eb;
-  font-size: 14px;
-  font-weight: 400;
-}
-
-.contactControl:focus {
-  border-color: #f4ce85;
-  background: rgb(255 255 255 / 14%);
-  color: white;
-}
-
 .profileIntro {
   display: flex;
   flex-direction: column;
@@ -465,8 +453,8 @@
   width: 100%;
   min-width: 0;
   flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 8px 22px;
+  justify-content: center;
+  gap: 4px 28px;
 }
 
 .sectionList {
@@ -516,7 +504,9 @@
     padding-inline: 16px;
   }
 
-  .viewButton { align-self: flex-start; }
+  /* The sticky bar stays short on phones; save messages and errors still show. */
+  .statusHint { display: none; }
+
 
   .profileHeader {
     grid-template-columns: minmax(200px, 36%) minmax(0, 1fr);
@@ -524,10 +514,6 @@
 
   .profileIntro {
     padding: 28px;
-  }
-
-  .contactPanel {
-    padding: 22px;
   }
 
   .portrait img,
@@ -548,7 +534,6 @@
   .portrait { order: 1; }
   .profileIntro { order: 2; padding: 28px 24px 34px; }
   .photoField { order: 3; }
-  .contactPanel { order: 4; }
 
   .portrait img,
   .portrait > div {

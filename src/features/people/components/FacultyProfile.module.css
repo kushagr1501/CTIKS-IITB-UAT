@@ -271,8 +271,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 4px 12px;
+  /* Centred, so a second row (with several custom sections) stays balanced. */
+  justify-content: center;
+  gap: 4px 28px;
   font-family: Montserrat, sans-serif;
   font-size: 14px;
   font-weight: 600;
@@ -290,6 +291,12 @@
   min-height: 44px;
   width: fit-content;
   white-space: nowrap;
+}
+
+.navigationLabel {
+  overflow: hidden;
+  max-width: 24ch;
+  text-overflow: ellipsis;
 }
 
 .navigation a:hover {
@@ -329,7 +336,8 @@
   background: linear-gradient(to right, #cfac6b, #cfac6b00);
 }
 
-.sectionHeading h2 {
+.sectionHeading h2,
+.sectionHeading h3 {
   color: #8c1818;
   font-family: 'Red Rose', serif;
   font-size: 27px;
@@ -812,7 +820,8 @@
     padding: 20px 18px;
   }
 
-  .sectionHeading h2 {
+  .sectionHeading h2,
+  .sectionHeading h3 {
     font-size: 24px;
   }
 }
@@ -874,4 +883,27 @@
     border-left: 0;
     padding-left: 0;
   }
+}
+
+.customSubheading {
+  color: #8c1818;
+  font-family: Montserrat, sans-serif;
+  font-size: 19px;
+  line-height: 1.5;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.customSubheading + .prose {
+  margin-top: 10px;
+}
+
+.customDescription a {
+  color: #95501f;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.customDescription a:hover {
+  color: #8c1818;
 }

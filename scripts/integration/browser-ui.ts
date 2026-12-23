@@ -264,8 +264,21 @@ export async function checkProfessorEditorUi(session: Session, origin: string) {
     assert.equal(automaticSave.status(), 200);
     assert.equal((await automaticSave.json()).faculty.content.biography, automaticBiography);
     await uiExpect(page.getByRole('status')).toContainText('Draft saved automatically.');
+    // Typing goes on through an automatic save: the field keeps focus and its text as typed.
+    await uiExpect(about).toBeFocused();
+    const typedAhead = `${automaticBiography}\nA new line`;
+    await about.fill(`${typedAhead}\n`);
+    const trimmedResponse = page.waitForResponse(
+      (response) => response.url().endsWith('/api/faculty/profile') && response.request().method() === 'PUT',
+    );
+    await page.clock.runFor(1500);
+    assert.equal((await (await trimmedResponse).json()).faculty.content.biography, typedAhead);
+    await uiExpect(page.getByRole('status')).toContainText('Draft saved automatically.');
+    await uiExpect(about).toBeFocused();
+    await uiExpect(about).toHaveValue(`${typedAhead}\n`);
+    await uiExpect(page.getByText('Unsaved changes')).toHaveCount(0);
     await page.reload();
-    await uiExpect(about).toHaveValue(automaticBiography);
+    await uiExpect(about).toHaveValue(typedAhead);
 
     const publicationSection = page.locator('#editor-publications');
     const publicationCsv = [
@@ -323,12 +336,32 @@ export async function checkProfessorEditorUi(session: Session, origin: string) {
       .getByRole('button', { name: 'Add 1 patents', exact: true })
       .click();
     await uiExpect(page.locator('#editor-patents summary')).toContainText('CSV patent');
+    await uiExpect(page.locator('#editor-publications-entries')).toBeVisible();
+    const researchToggle = page.getByRole('button', { name: 'Research areas', exact: true });
+    await uiExpect(researchToggle).toHaveAttribute('aria-expanded', 'false');
+    await researchToggle.click();
     const area = page.getByLabel('Add a research area');
     await area.fill('Playwright research area');
     await page.getByRole('button', { name: 'Add', exact: true }).click();
     await uiExpect(page.getByLabel('Selected research areas')).toContainText('Playwright research area');
     await page.getByRole('button', { name: 'Remove research area Playwright research area' }).click();
     await uiExpect(page.getByLabel('Selected research areas')).toHaveCount(0);
+
+    // A custom section added at a gap opens for editing there and shows its typed link once done.
+    await page.getByRole('button', { name: '+ Add a section here', exact: true }).first().click();
+    const addSection = page.getByRole('dialog', { name: 'Add a section' });
+    await addSection.getByRole('button', { name: 'Add section', exact: true }).click();
+    await uiExpect(addSection.getByText('Heading is required.')).toBeVisible();
+    await addSection.getByLabel('Heading *').fill('Playwright section');
+    await addSection.getByRole('button', { name: 'Add section', exact: true }).click();
+    const custom = page.getByRole('listitem', { name: 'Custom section Playwright section' });
+    await uiExpect(custom.getByText('Editing · your section')).toBeVisible();
+    await custom.getByLabel('Description').fill('See www.example.com for more.');
+    await custom.getByRole('button', { name: 'Done', exact: true }).click();
+    await uiExpect(custom.getByRole('link', { name: /www\.example\.com/ })).toHaveAttribute(
+      'href',
+      'https://www.example.com/',
+    );
 
     const publishResponse = page.waitForResponse(
       (response) => response.url().endsWith('/api/faculty/profile') && response.request().method() === 'PUT',
@@ -338,6 +371,14 @@ export async function checkProfessorEditorUi(session: Session, origin: string) {
     assert.equal(published.faculty.content.publications[0].type, 'BOOK_CHAPTER');
     assert.equal(published.faculty.content.publications[0].citation, 'First line\nSecond line');
     assert.equal(published.faculty.content.patents[0].identifier, '123');
+    assert.deepEqual(published.faculty.content.customSections, [
+      {
+        heading: 'Playwright section',
+        subheading: '',
+        description: 'See www.example.com for more.',
+        placeAfter: 'top',
+      },
+    ]);
     await uiExpect(page.getByRole('status')).toContainText(
       'Content updated. This profile remains hidden until the administrator makes it visible.',
     );

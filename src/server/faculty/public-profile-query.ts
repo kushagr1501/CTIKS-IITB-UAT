@@ -87,6 +87,10 @@ export function publicCoreProfileQuery(
               socialLinks: true,
             },
           },
+          customSections: {
+            orderBy: [{ displayOrder: 'asc' as const }, { id: 'asc' as const }],
+            select: { id: true, heading: true, subheading: true, description: true, placeAfter: true },
+          },
         },
       },
     },

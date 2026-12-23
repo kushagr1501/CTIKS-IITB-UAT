@@ -197,6 +197,7 @@ try {
                 publications: true,
                 patents: true,
                 students: true,
+                customSections: true,
               },
             },
           },

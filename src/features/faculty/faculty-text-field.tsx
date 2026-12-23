@@ -22,12 +22,7 @@ export function createFacultyTextField(content: AcademicContent, setField: SetTe
     rows?: number,
     type = 'text',
     appearance:
-      | 'default'
-      | 'profileName'
-      | 'profileDesignation'
-      | 'profileDepartment'
-      | 'profileBio'
-      | 'contact' = 'default',
+      'default' | 'profileName' | 'profileDesignation' | 'profileDepartment' | 'profileBio' = 'default',
   ) {
     const profileText = appearance.startsWith('profile');
     const inputClass = [
@@ -37,7 +32,6 @@ export function createFacultyTextField(content: AcademicContent, setField: SetTe
       appearance === 'profileDesignation' ? styles.profileDesignation : '',
       appearance === 'profileDepartment' ? styles.profileDepartment : '',
       appearance === 'profileBio' ? styles.profileBio : '',
-      appearance === 'contact' ? styles.contactControl : '',
     ]
       .filter(Boolean)
       .join(' ');

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { isValidImageUrl } from '@/server/faculty/schema';
 import { studentPhotoSchema, studentSocialLinksSchema } from './student-schema';
+import { CUSTOM_SECTION_LIMIT, customSectionPlacements } from './profile-sections';
 
 const text = (max: number) =>
   z
@@ -148,6 +149,20 @@ export const academicContentSchema = z
           }),
       )
       .max(300),
+    customSections: z
+      .array(
+        z
+          .object({
+            heading: text(160).min(1, 'Add a heading.'),
+            subheading: text(300),
+            description: text(5000),
+            placeAfter: z.enum(customSectionPlacements),
+          })
+          .strict(),
+      )
+      .max(CUSTOM_SECTION_LIMIT, `Add up to ${CUSTOM_SECTION_LIMIT} custom sections.`)
+      // Editors opened before this feature existed send no custom sections.
+      .default([]),
   })
   .strict();
 export const facultyContentRequestSchema = z

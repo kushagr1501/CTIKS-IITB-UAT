@@ -30,6 +30,7 @@ const empty: AcademicContent = {
   publications: [],
   patents: [],
   students: [],
+  customSections: [],
 };
 const request = { action: 'publish', profileVersion: 1, draftVersion: null, content: empty };
 

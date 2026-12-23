@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { PublicationTypeCounts, getPublicCoreFacultyProfile } from '@/server/faculty/public';
 import { doiHref, splitOwnerName } from '../publication-format';
 import Biography from './Biography';
+import CustomSectionContent from './CustomSectionContent';
 import FacultyPortrait from './FacultyPortrait';
 import styles from './FacultyProfile.module.css';
 import {
@@ -11,6 +12,7 @@ import {
   studentPhotoSchema,
 } from '@/features/faculty/student-schema';
 import studentStyles from './StudentCard.module.css';
+import { pageLayout } from '@/features/faculty/profile-sections';
 
 type Profile = NonNullable<Awaited<ReturnType<typeof getPublicCoreFacultyProfile>>>;
 type Student = Profile['revisions'][number]['students'][number];
@@ -83,13 +85,7 @@ function PdfAction({ href, title }: { href: string; title: string }) {
       aria-label={`Open PDF for ${title}`}
       title="Open PDF"
     >
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.7"
-      >
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
         <path
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -204,7 +200,9 @@ export function PublicationTabs({
   year?: number;
   current?: boolean;
 }) {
-  const types = (Object.keys(publicationTypes) as (keyof typeof publicationTypes)[]).filter((type) => counts[type]);
+  const types = (Object.keys(publicationTypes) as (keyof typeof publicationTypes)[]).filter(
+    (type) => counts[type],
+  );
   const total = types.reduce((sum, type) => sum + (counts[type] ?? 0), 0);
   const href = (type?: string) => {
     const query = new URLSearchParams({ ...(type ? { type } : {}), ...(year ? { year: String(year) } : {}) });
@@ -212,9 +210,14 @@ export function PublicationTabs({
   };
   return (
     <nav className={styles.publicationTabs} aria-label="Publication types">
-      {[{ type: undefined, label: 'All', count: total }, ...types.map((type) => ({
-        type, label: publicationTypes[type], count: counts[type] ?? 0,
-      }))].map(({ type, label, count }) => (
+      {[
+        { type: undefined, label: 'All', count: total },
+        ...types.map((type) => ({
+          type,
+          label: publicationTypes[type],
+          count: counts[type] ?? 0,
+        })),
+      ].map(({ type, label, count }) => (
         <Link
           key={label}
           href={href(type)}
@@ -289,7 +292,17 @@ export function StudentCard({ student }: { student: Student }) {
   );
 }
 
-function ViewAll({ href, label, shown, total }: { href: string; label: string; shown: number; total: number }) {
+function ViewAll({
+  href,
+  label,
+  shown,
+  total,
+}: {
+  href: string;
+  label: string;
+  shown: number;
+  total: number;
+}) {
   return (
     <div className={styles.viewAll}>
       <span>
@@ -430,7 +443,11 @@ export default function FacultyProfile({ profile, totals }: { profile: Profile; 
       title: 'Patents',
       content: (
         <>
-          <ul>{academic.patents.slice(0, 6).map((item) => <PatentEntry key={item.id} item={item} />)}</ul>
+          <ul>
+            {academic.patents.slice(0, 6).map((item) => (
+              <PatentEntry key={item.id} item={item} />
+            ))}
+          </ul>
           {totals && totals.patents > academic.patents.length && (
             <ViewAll
               href={`/people/${profile.slug}/patents`}
@@ -452,7 +469,9 @@ export default function FacultyProfile({ profile, totals }: { profile: Profile; 
           content: (
             <>
               <ul className={styles.students}>
-                {students.slice(0, 6).map((item) => <StudentCard key={item.id} student={item} />)}
+                {students.slice(0, 6).map((item) => (
+                  <StudentCard key={item.id} student={item} />
+                ))}
               </ul>
               {totals && totals[status === 'CURRENT' ? 'current' : 'graduated'] > students.length && (
                 <ViewAll
@@ -504,18 +523,21 @@ export default function FacultyProfile({ profile, totals }: { profile: Profile; 
       ),
     });
 
-  const sectionOrder = [
-    'education',
-    'teaching',
-    'research',
-    'experience',
-    'publications',
-    'patents',
-    'graduated-students',
-    'current-students',
-    'contact',
-  ];
-  sections.sort((a, b) => sectionOrder.indexOf(a.id) - sectionOrder.indexOf(b.id));
+  const standard = new Map(sections.map((section) => [section.id, section]));
+  const customSections = academic?.customSections ?? [];
+  const pageSections = pageLayout(customSections).flatMap((item) => {
+    if (item.kind === 'standard') return standard.get(item.id) ?? [];
+    const { heading, subheading, description } = customSections[item.index];
+    return {
+      id: `custom-section-${item.index + 1}`,
+      title: heading,
+      // A section with only a heading shows just the heading.
+      content:
+        subheading || description ? (
+          <CustomSectionContent subheading={subheading} description={description} />
+        ) : null,
+    };
+  });
 
   return (
     <div className={styles.page}>
@@ -530,7 +552,9 @@ export default function FacultyProfile({ profile, totals }: { profile: Profile; 
                 <div className={styles.contactPanel}>
                   <p className={styles.contactLabel}>Contact & links</p>
                   {profile.publicEmail && <a href={`mailto:${profile.publicEmail}`}>{profile.publicEmail}</a>}
-                  {academic?.publicPhone && <a href={`tel:${academic.publicPhone}`}>{academic.publicPhone}</a>}
+                  {academic?.publicPhone && (
+                    <a href={`tel:${academic.publicPhone}`}>{academic.publicPhone}</a>
+                  )}
                   {academic?.officeAddress && <p>{academic.officeAddress}</p>}
                   {website && <ExternalLink url={website}>Personal website</ExternalLink>}
                 </div>
@@ -545,25 +569,30 @@ export default function FacultyProfile({ profile, totals }: { profile: Profile; 
               {profile.biography && (
                 <Biography
                   name={profile.name}
-                  role={[profile.designation || 'Core Faculty Member', profile.department].filter(Boolean).join(' · ')}
+                  role={[profile.designation || 'Core Faculty Member', profile.department]
+                    .filter(Boolean)
+                    .join(' · ')}
                   text={profile.biography}
                 />
               )}
             </div>
           </header>
-          {sections.length > 0 && (
+          {pageSections.length > 0 && (
             <div className={styles.body}>
               <nav aria-label="Profile sections" className={styles.navigation}>
                 <ul>
-                  {sections.map((section) => (
+                  {pageSections.map((section) => (
                     <li key={section.id}>
-                      <a href={`#${section.id}`}>{section.title}</a>
+                      {/* Long custom headings are shortened here; the full heading shows on hover. */}
+                      <a href={`#${section.id}`} title={section.title}>
+                        <span className={styles.navigationLabel}>{section.title}</span>
+                      </a>
                     </li>
                   ))}
                 </ul>
               </nav>
               <div className={styles.sections}>
-                {sections.map((section) => (
+                {pageSections.map((section) => (
                   <section
                     key={section.id}
                     id={section.id}
@@ -580,7 +609,7 @@ export default function FacultyProfile({ profile, totals }: { profile: Profile; 
                       />
                       <h2 id={`${section.id}-heading`}>{section.title}</h2>
                     </div>
-                    <div className={styles.sectionContent}>{section.content}</div>
+                    {section.content && <div className={styles.sectionContent}>{section.content}</div>}
                   </section>
                 ))}
               </div>

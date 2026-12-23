@@ -141,6 +141,7 @@ model FacultyProfileRevision {
   publications         FacultyPublication[]
   patents              FacultyPatent[]
   students             FacultyStudent[]
+  customSections       FacultyCustomSection[]
 
   @@unique([facultyId, revisionNumber])
   @@index([status, submittedAt])
@@ -245,6 +246,20 @@ model FacultyStudent {
 
   @@index([revisionId, displayOrder, id])
   @@map("faculty_students")
+}
+
+model FacultyCustomSection {
+  id           String                 @id @default(uuid())
+  revisionId   String
+  heading      String
+  subheading   String                 @default("")
+  description  String                 @default("")
+  placeAfter   String                 @default("top")
+  displayOrder Int                    @default(0)
+  revision     FacultyProfileRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+
+  @@index([revisionId, displayOrder, id])
+  @@map("faculty_custom_sections")
 }
 
 model AuditEvent {

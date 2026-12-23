@@ -88,6 +88,7 @@ try {
     'faculty_publications',
     'faculty_patents',
     'faculty_students',
+    'faculty_custom_sections',
   ]) {
     const {
       rows: [access],

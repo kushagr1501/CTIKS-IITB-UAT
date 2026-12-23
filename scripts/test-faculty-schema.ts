@@ -164,6 +164,22 @@ try {
     );
   console.log('PASS student photo/link migration preserves rows and bounds link arrays');
 
+  const insertCustomSection = (heading: string, placeAfter: string, displayOrder = 0, owner = revisionId) =>
+    db.query(
+      `INSERT INTO faculty_custom_sections (id, "revisionId", heading, "placeAfter", "displayOrder")
+       VALUES ($1, $2, $3, $4, $5)`,
+      [randomUUID(), owner, heading, placeAfter, displayOrder],
+    );
+  await insertCustomSection('Awards', 'publications');
+  for (const [heading, placeAfter, displayOrder] of [
+    ['   ', 'top', 0],
+    ['Awards', 'footer', 0],
+    ['Awards', 'top', -1],
+  ] as const)
+    await assert.rejects(insertCustomSection(heading, placeAfter, displayOrder), { code: '23514' });
+  await assert.rejects(insertCustomSection('Awards', 'top', 0, randomUUID()), { code: '23503' });
+  console.log('PASS custom sections need a heading, a known placement and an existing revision');
+
   // Exercise the exact Prisma projection used by the public profile page.
   const prisma = new PrismaClient({
     adapter: new PrismaPg(
@@ -186,6 +202,7 @@ try {
       ['Approved qualification'],
     );
     assert.equal(profile.revisions[0].courses.length, 0, 'draft courses stay private');
+    assert.equal(profile.revisions[0].customSections.length, 0, 'draft custom sections stay private');
     const publicJson = JSON.stringify(profile);
     for (const privateKey of [
       'userId',
@@ -224,8 +241,8 @@ try {
     { code: '23514' },
   );
   await db.query('DELETE FROM faculty_profile_revisions WHERE id = $1', [revisionId]);
-  for (const entry of entries)
-    assert.equal((await db.query(`SELECT count(*)::int AS n FROM ${entry.table}`)).rows[0].n, 0);
+  for (const table of [...entries.map((entry) => entry.table), 'faculty_custom_sections'])
+    assert.equal((await db.query(`SELECT count(*)::int AS n FROM ${table}`)).rows[0].n, 0);
   assert.equal((await db.query('SELECT count(*)::int AS n FROM faculty_profile_revisions')).rows[0].n, 2);
   console.log('PASS draft cleanup cascades through all sections and preserves baselines');
 } finally {

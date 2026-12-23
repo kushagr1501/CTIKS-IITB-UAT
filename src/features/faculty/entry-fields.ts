@@ -1,6 +1,7 @@
 import type { AcademicContent } from './profile-schema';
 import type { EntryField } from './AcademicEntries';
-type Collection = 'education' | 'experience' | 'courses' | 'publications' | 'patents' | 'students';
+import { CUSTOM_SECTION_LIMIT } from './profile-sections';
+import type { AcademicCollection as Collection } from './academic-entry-types';
 type Definition<K extends Collection> = {
   label: string;
   limit: number;
@@ -138,6 +139,17 @@ export const collections: { [K in Collection]: Definition<K> } = {
       { key: 'periodText', label: 'Period', max: 200 },
       { key: 'researchTopic', label: 'Research topic', kind: 'textarea', max: 2000 },
       { key: 'socialLinks', label: 'Social & academic links', kind: 'socialLinks' },
+    ],
+  },
+  customSections: {
+    label: 'Custom section',
+    limit: CUSTOM_SECTION_LIMIT,
+    // New sections start at the top of the page, where they are easy to find and move.
+    create: () => ({ heading: '', subheading: '', description: '', placeAfter: 'top' }),
+    fields: [
+      { key: 'heading', label: 'Heading', required: true, max: 160 },
+      { key: 'subheading', label: 'Sub-heading', max: 300 },
+      { key: 'description', label: 'Description', kind: 'textarea', max: 5000 },
     ],
   },
 };

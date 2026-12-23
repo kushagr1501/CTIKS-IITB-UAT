@@ -52,6 +52,7 @@ try {
           publications: { orderBy: { displayOrder: 'asc' } },
           patents: { orderBy: { displayOrder: 'asc' } },
           students: { orderBy: { displayOrder: 'asc' } },
+          customSections: { orderBy: { displayOrder: 'asc' } },
         },
       });
 
@@ -151,6 +152,11 @@ try {
             }) => ({
               name, programme, biography, researchTopic, supervisionRole, periodText, status,
               graduationYear, imageUrl, socialLinks, displayOrder,
+            })),
+          },
+          customSections: {
+            create: current.customSections.map(({ heading, subheading, description, placeAfter, displayOrder }) => ({
+              heading, subheading, description, placeAfter, displayOrder,
             })),
           },
         },

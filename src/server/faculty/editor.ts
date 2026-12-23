@@ -13,6 +13,7 @@ import {
   type AcademicContent,
   type FacultyEditorState,
 } from '@/features/faculty/profile-schema';
+import type { CustomSectionPlacement } from '@/features/faculty/profile-sections';
 
 export const academicInclude = {
   education: { orderBy: { displayOrder: 'asc' as const } },
@@ -21,6 +22,7 @@ export const academicInclude = {
   publications: { orderBy: { displayOrder: 'asc' as const } },
   patents: { orderBy: { displayOrder: 'asc' as const } },
   students: { orderBy: { displayOrder: 'asc' as const } },
+  customSections: { orderBy: { displayOrder: 'asc' as const } },
 } as const;
 type Revision = Prisma.FacultyProfileRevisionGetPayload<{ include: typeof academicInclude }>;
 type Profile = Prisma.FacultyProfileGetPayload<object>;
@@ -120,6 +122,14 @@ function contentOf(profile: Profile, revision?: Revision | null, draft = false):
           socialLinks: readStudentSocialLinks(socialLinks),
         }),
       ) ?? [],
+    customSections:
+      revision?.customSections.map(({ heading, subheading, description, placeAfter }) => ({
+        heading,
+        subheading,
+        description,
+        // The database check limits placeAfter to the placements the schema accepts.
+        placeAfter: placeAfter as CustomSectionPlacement,
+      })) ?? [],
   };
 }
 function editorState(profile: Profile, revision?: Revision | null, draft = false): FacultyEditorState {
@@ -221,6 +231,7 @@ async function replaceRevisionChildren(
   const publications = childRows(revisionId, content.publications);
   const patents = childRows(revisionId, content.patents);
   const students = childRows(revisionId, content.students);
+  const customSections = childRows(revisionId, content.customSections);
 
   await tx.$queryRaw(Prisma.sql`
     WITH
@@ -241,6 +252,9 @@ async function replaceRevisionChildren(
     ),
     deleted_students AS (
       DELETE FROM "faculty_students" WHERE "revisionId" = ${revisionId}
+    ),
+    deleted_custom_sections AS (
+      DELETE FROM "faculty_custom_sections" WHERE "revisionId" = ${revisionId}
     ),
     inserted_education AS (
       INSERT INTO "faculty_education"
@@ -303,6 +317,16 @@ async function replaceRevisionChildren(
         "id" text, "revisionId" text, "name" text, "programme" text, "biography" text,
         "researchTopic" text, "supervisionRole" text, "periodText" text, "status" text,
         "graduationYear" integer, "imageUrl" text, "socialLinks" jsonb, "displayOrder" integer
+      )
+    ),
+    inserted_custom_sections AS (
+      INSERT INTO "faculty_custom_sections"
+        ("id", "revisionId", "heading", "subheading", "description", "placeAfter", "displayOrder")
+      SELECT row."id", row."revisionId", row."heading", row."subheading", row."description",
+        row."placeAfter", row."displayOrder"
+      FROM jsonb_to_recordset(${JSON.stringify(customSections)}::jsonb) AS row(
+        "id" text, "revisionId" text, "heading" text, "subheading" text,
+        "description" text, "placeAfter" text, "displayOrder" integer
       )
     )
     SELECT 1
