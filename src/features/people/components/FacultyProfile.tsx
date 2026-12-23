@@ -131,7 +131,7 @@ function AcademicEntry({
   );
 }
 
-function PublicationEntry({ item, owner, showYear }: { item: Publication; owner: string; showYear: boolean }) {
+function PublicationEntry({ item, owner }: { item: Publication; owner: string }) {
   const doi = item.doi ? doiHref(item.doi) : '';
   const url = item.url ? safeLink(item.url) : undefined;
   const isPdf = Boolean(url && isPdfLink(item.url));
@@ -141,9 +141,7 @@ function PublicationEntry({ item, owner, showYear }: { item: Publication; owner:
   if (url) links.push({ label: isPdf ? 'PDF' : 'Publisher', href: url });
   return (
     <li className={styles.publication}>
-      <span className={styles.publicationYear}>
-        {showYear ? item.year : item.year && <span className="sr-only">{item.year}</span>}
-      </span>
+      <span className={styles.publicationYear}>{item.year}</span>
       <div className={styles.publicationBody}>
         <h3>
           {titleHref ? (
@@ -186,13 +184,8 @@ function PublicationEntry({ item, owner, showYear }: { item: Publication; owner:
 export function PublicationList({ items, owner }: { items: Publication[]; owner: string }) {
   return (
     <ol className={styles.publications}>
-      {items.map((item, index) => (
-        <PublicationEntry
-          key={item.id}
-          item={item}
-          owner={owner}
-          showYear={item.year !== null && item.year !== items[index - 1]?.year}
-        />
+      {items.map((item) => (
+        <PublicationEntry key={item.id} item={item} owner={owner} />
       ))}
     </ol>
   );
